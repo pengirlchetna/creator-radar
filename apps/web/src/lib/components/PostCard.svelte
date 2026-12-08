@@ -27,6 +27,7 @@
     format: string | null;
     hookType: string | null;
     cta?: string | null;
+    star?: boolean;
   };
   let { post, rank, showAuthor = true }: { post: Post; rank?: number; showAuthor?: boolean } = $props();
   const ig = $derived(platformOf(post.id) === "ig");
@@ -83,6 +84,7 @@
     {/if}
     {#if post.hookType}<span class="chip-muted">Hook: {post.hookType}</span>{/if}
     {#if post.isArticle}<span class="chip-muted">X Article</span>{:else if post.mediaType}<span class="chip-muted">{post.mediaType}</span>{/if}
+    {#if post.star}<span class="chip" style="--c:#d97706" title="Under 20k followers and 100k+ views">★ Star reel</span>{/if}
     {#if post.cta}<span class="chip-muted" title="The caption asks people to comment this word">Comment “{post.cta}”</span>{/if}
     {#if post.topic}<span class="chip-muted">{post.topic}</span>{/if}
   </div>

@@ -24,13 +24,20 @@ const windowEnum = z.enum(["24h", "3d", "7d", "30d", "all"]);
 const sinceFor = (w: keyof typeof windowSecs) =>
   windowSecs[w] ? Math.floor(Date.now() / 1000) - windowSecs[w] : 0;
 
+/** Followers from the post itself (X), else from the tracked profile (Instagram posts carry none). */
+const followersSql = sql<number | null>`coalesce(${posts.authorFollowers}, (select p.followers from profiles p where p.handle = "posts"."handle"))`;
+/** Star reel: a small account (under 20k followers) whose post reached 100k+ views. */
+export const STAR = { maxFollowers: 20_000, minViews: 100_000 };
+const starSql = sql`(${posts.views} >= ${STAR.minViews} and ${followersSql} < ${STAR.maxFollowers})`;
+
 const postCols = {
   id: posts.id,
   handle: posts.handle,
   screenName: posts.screenName,
   authorName: posts.authorName,
   authorAvatar: posts.authorAvatar,
-  authorFollowers: posts.authorFollowers,
+  authorFollowers: followersSql,
+  star: sql<number>`coalesce(${starSql}, 0)`.mapWith(Boolean),
   url: posts.url,
   text: posts.text,
   hook: posts.hook,
@@ -265,6 +272,7 @@ export const viralPosts = ownerProcedure
       format: z.string().optional(),
       q: z.string().trim().max(80).optional(),
       sort: z.enum(["views", "likes", "bookmarks", "recent"]).default("views"),
+      stars: z.boolean().default(false),
       limit: z.number().int().min(1).max(100).default(48),
       offset: z.number().int().min(0).default(0),
     }),
@@ -273,7 +281,7 @@ export const viralPosts = ownerProcedure
     const since = sinceFor(input.window);
     const where = and(
       onPlatform(input.platform, posts.handle),
-      igAboveAvg(input.platform),
+      input.stars ? starSql : igAboveAvg(input.platform),
       since ? gte(posts.createdAt, since) : undefined,
       input.source === "viral"
         ? eq(posts.viral, true)

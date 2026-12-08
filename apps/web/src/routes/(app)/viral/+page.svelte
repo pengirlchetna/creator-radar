@@ -26,6 +26,7 @@
   let format = $state("");
   let q = $state("");
   let qLive = $state("");
+  let stars = $state(false);
   let sort = $state<"views" | "likes" | "bookmarks" | "recent">("views");
   let timer: ReturnType<typeof setTimeout>;
   $effect(() => {
@@ -44,6 +45,7 @@
         format: format || undefined,
         q: q || undefined,
         sort,
+        stars,
         limit: 24,
         offset,
       }),
@@ -85,6 +87,12 @@
       {#if plat.p === "x"}<option value="bookmarks">Most saves</option>{/if}
       <option value="recent">Newest</option>
     </select>
+    <button
+      class="rounded-lg border px-3 py-1.5 text-sm font-semibold {stars ? 'border-amber-500 bg-amber-50 text-amber-800' : 'border-stone-200 text-stone-600'}"
+      aria-pressed={stars}
+      title="Accounts under 20k followers with 100k+ views"
+      onclick={() => (stars = !stars)}>★ Star reels</button
+    >
     <input class="field min-w-[180px] flex-1 py-1.5" placeholder="Search text or handle" bind:value={qLive} data-testid="viral-search" />
   </div>
   <p class="mt-3 text-xs text-stone-500">{feed.isPending ? "Loading…" : `${n(total)} posts`}. Views are shown as {NET[plat.p].name} reports them; a dash means {NET[plat.p].name} did not return the number{plat.p === 'ig' ? ' (carousels and photos have no public view count, and Instagram does not show saves)' : ''}.</p>
