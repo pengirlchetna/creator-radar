@@ -67,10 +67,11 @@
     <div class="flex flex-col gap-5">
       <section class="card overflow-hidden">
         <div class="flex items-baseline justify-between border-b border-stone-100 px-5 py-4">
-          <h2 class="text-base font-bold">Trending on X</h2>
+          <h2 class="text-base font-bold">Trending in AI & business</h2>
           <span class="text-xs text-stone-500">{ago(board.data.trends.capturedAt)}</span>
         </div>
-        {#if !locations.length}<p class="p-6 text-sm text-stone-500">No trends captured yet.</p>{/if}
+        <p class="px-5 pt-3 text-xs text-stone-500">Themes from today's on-topic viral posts, plus anything on X's own trending lists that is about AI, GTM, growth, startups or markets.</p>
+        {#if !locations.length}<p class="p-6 text-sm text-stone-500">No on-topic trends captured yet.</p>{/if}
         {#each locations as loc (loc)}
           <div class="px-5 py-3">
             <h3 class="text-[11px] font-semibold tracking-[0.08em] text-stone-500 uppercase">{loc}</h3>

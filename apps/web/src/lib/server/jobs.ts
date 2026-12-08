@@ -6,6 +6,7 @@ import { fetchProfile, fetchReplies, fetchTimelinePage, fetchTrends, searchPage,
 import { savePosts, saveReplies } from "./store";
 import { classifyPosts, unlabelledIds } from "./classify";
 import { median } from "./text";
+import { nicheThemes, relevantIds, relevantTrendNames } from "./focus";
 
 /** Limits that keep each refresh cheap. Data runs are billed to the owner. */
 export const LIMITS = {
@@ -15,7 +16,7 @@ export const LIMITS = {
   dailyTimelinePages: 2,
   dailyReplyPosts: 8,
   viralPagesPerTopic: 1,
-  trendLocations: [null, "United States", "India"] as (string | null)[],
+  trendLocations: [null, "United States"] as (string | null)[],
 };
 
 export const DAILY_CRON = "0 10 * * *";
@@ -234,7 +235,9 @@ export async function refreshViral(meter: Meter) {
     for (let i = 0; i < LIMITS.viralPagesPerTopic; i++) {
       try {
         const page = await searchPage(query, "Top", cursor, meter);
-        const rows = page.items.map((x) => toPost(x)).filter((r) => r !== null);
+        const found = page.items.map((x) => toPost(x)).filter((r) => r !== null);
+        const keep = await relevantIds(found);
+        const rows = found.filter((r) => keep.has(r.id));
         await savePosts(rows, { viral: true, topic: t.label });
         total += rows.length;
         cursor = page.nextCursor;
@@ -249,22 +252,47 @@ export async function refreshViral(meter: Meter) {
 }
 
 export async function refreshTrends(meter: Meter, runKey: string) {
+  const at = Date.now();
   let n = 0;
+  // 1. Themes in today's on-topic viral posts.
+  const recent = await db
+    .select({ id: posts.id, text: posts.text })
+    .from(posts)
+    .where(and(eq(posts.viral, true), gte(posts.createdAt, Math.floor(at / 1000) - 36 * 3600)))
+    .orderBy(desc(posts.views))
+    .limit(150);
+  const themes = await nicheThemes(recent);
+  if (themes.length) {
+    await db.insert(trends).values(
+      themes.map((t, i) => ({
+        runKey,
+        location: "In your niche today",
+        rank: i + 1,
+        name: t.name,
+        url: `https://x.com/search?q=${encodeURIComponent(t.query)}&f=top`,
+        capturedAt: at,
+      })),
+    );
+    n += themes.length;
+  }
+  // 2. X's own trending lists, kept only where a trend fits the focus.
   for (const location of LIMITS.trendLocations) {
     try {
       const items = await fetchTrends(location, meter);
-      if (!items.length) continue;
+      const keep = new Set(await relevantTrendNames(items.map((t) => t.name)));
+      const rows = items.filter((t) => keep.has(t.name));
+      if (!rows.length) continue;
       await db.insert(trends).values(
-        items.map((t) => ({
+        rows.map((t) => ({
           runKey,
-          location: location ?? "Worldwide",
+          location: `X trending, ${location ?? "Worldwide"}`,
           rank: t.rank,
           name: t.name,
           url: t.url,
-          capturedAt: Date.now(),
+          capturedAt: at,
         })),
       );
-      n += items.length;
+      n += rows.length;
     } catch (error) {
       console.error("[trends]", location, error);
     }
@@ -280,8 +308,8 @@ export async function runDaily(trigger: "scheduled" | "manual") {
   const meter = newMeter();
   const notes: string[] = [];
   try {
-    notes.push(`${await refreshTrends(meter, key)} trends`);
     notes.push(`${await refreshViral(meter)} viral posts`);
+    notes.push(`${await refreshTrends(meter, key)} trends`);
     const list = await db
       .select({ handle: profiles.handle, timelineDone: profiles.timelineDone })
       .from(profiles)
