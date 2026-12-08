@@ -91,6 +91,12 @@
     {@render children()}
   </main>
   <footer class="footer">
+    <video class="footer-video" autoplay muted loop playsinline preload="auto" poster="/sky.jpg" aria-hidden="true">
+      <source src="/sky-loop.webm" type="video/webm" />
+      <source src="/sky-loop.mp4" type="video/mp4" />
+    </video>
+    <div class="footer-fade" aria-hidden="true"></div>
+    <div class="relative">
     <div class="mx-auto flex max-w-6xl flex-wrap items-start justify-between gap-8 px-5 pt-14">
       <div class="max-w-sm">
         <a href="/" class="flex items-center gap-2 text-lg font-semibold tracking-tight">
@@ -111,6 +117,7 @@
     </div>
     <div class="mx-auto mt-10 flex max-w-6xl justify-between border-t border-black/[0.08] px-5 pt-4 text-xs text-stone-600">
       <span>Data refreshes daily at 10:00 IST</span><span>Creator Radar ©2026</span>
+    </div>
     </div>
   </footer>
 {/if}
