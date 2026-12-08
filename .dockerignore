@@ -1,0 +1,11 @@
+**/node_modules
+**/build
+**/.svelte-kit
+**/.expo
+**/dist
+.env
+.env.*
+**/.env
+**/.env.*
+.runable
+.data

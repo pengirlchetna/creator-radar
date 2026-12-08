@@ -1,0 +1,41 @@
+{
+  "name": "@app/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prepare": "svelte-kit sync",
+    "dev": "vite dev",
+    "build": "vite build",
+    "start": "bun build/index.js",
+    "check-types": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings"
+  },
+  "devDependencies": {
+    "@libsql/client": "^0.18.0",
+    "@orpc/client": "1.15.0",
+    "@orpc/server": "1.15.0",
+    "@orpc/tanstack-query": "1.15.0",
+    "@runablehq/managed-auth": "^0.6.0",
+    "@sveltejs/adapter-node": "5.5.7",
+    "@sveltejs/kit": "2.70.3",
+    "@sveltejs/vite-plugin-svelte": "7.3.0",
+    "@tailwindcss/vite": "4.3.3",
+    "@tanstack/query-core": "5.103.1",
+    "@tanstack/svelte-query": "6.2.1",
+    "@types/node": "26.4.1",
+    "ai": "^6.0.343",
+    "better-auth": "^1.7.30",
+    "croner": "^11.1.0",
+    "drizzle-kit": "^0.31.11",
+    "drizzle-orm": "^0.45.4",
+    "svelte": "5.57.0",
+    "svelte-check": "4.7.6",
+    "tailwindcss": "4.3.3",
+    "typescript": "6.0.3",
+    "vite": "8.2.2",
+    "zod": "4.6.7"
+  },
+  "exports": {
+    "./router": "./src/lib/server/router.ts"
+  }
+}

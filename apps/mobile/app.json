@@ -1,0 +1,18 @@
+{
+  "expo": {
+    "name": "New app",
+    "slug": "new-app",
+    "version": "0.1.0",
+    "scheme": "new-app",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": ["expo-router"],
+    "updates": {
+      "enabled": false
+    }
+  }
+}
