@@ -59,14 +59,14 @@
 </script>
 
 <div class="card overflow-hidden">
-  <form class="flex flex-wrap items-center gap-3 border-b border-slate-200 bg-slate-50/70 px-5 py-4" onsubmit={submit}>
+  <form class="flex flex-wrap items-center gap-3 border-b border-stone-200 bg-stone-50/70 px-5 py-4" onsubmit={submit}>
     <label class="flex min-w-[240px] flex-1 items-center gap-2">
       <span class="sr-only">X handle or profile link</span>
-      <span class="text-slate-400">@</span>
+      <span class="text-stone-400">@</span>
       <input class="field w-full" placeholder="X handle or profile link, e.g. irabukht" bind:value={handle} data-testid="add-handle" />
     </label>
-    <label class="flex items-center gap-2 text-sm text-slate-700">
-      <input type="checkbox" class="h-4 w-4 accent-blue-600" bind:checked={daily} />
+    <label class="flex items-center gap-2 text-sm text-stone-700">
+      <input type="checkbox" class="h-4 w-4 accent-moss-600" bind:checked={daily} />
       Fetch new posts daily
     </label>
     <button class="btn" disabled={add.isPending} data-testid="add-profile">{add.isPending ? "Adding…" : "Add profile"}</button>
@@ -74,8 +74,8 @@
   </form>
 
   <div class="flex flex-wrap items-center gap-2 px-5 py-3 text-sm">
-    <span class="text-slate-500">Top formats:</span>
-    <button class="chip-muted {formatFilter === null ? '!bg-slate-800 !text-white' : ''}" onclick={() => (formatFilter = null)}>All</button>
+    <span class="text-stone-500">Top formats:</span>
+    <button class="chip-muted {formatFilter === null ? '!bg-stone-800 !text-white' : ''}" onclick={() => (formatFilter = null)}>All</button>
     {#each allFormats as f (f)}
       <button
         class="chip {formatFilter === f ? 'ring-2 ring-offset-1' : ''}"
@@ -83,7 +83,7 @@
         onclick={() => (formatFilter = formatFilter === f ? null : f)}>{f}</button
       >
     {/each}
-    <label class="ml-auto flex items-center gap-2 text-slate-500"
+    <label class="ml-auto flex items-center gap-2 text-stone-500"
       >Sort
       <select class="field py-1" bind:value={sort}>
         <option value="followers">Followers</option>
@@ -96,7 +96,7 @@
 
   <div class="overflow-x-auto">
     <table class="w-full text-sm">
-      <thead class="border-y border-slate-200 bg-slate-50/50">
+      <thead class="border-y border-stone-200 bg-stone-50/50">
         <tr>
           <th class="th w-12"></th>
           <th class="th">Name</th>
@@ -110,23 +110,23 @@
           <th class="th text-center">Daily</th>
         </tr>
       </thead>
-      <tbody class="divide-y divide-slate-100">
+      <tbody class="divide-y divide-stone-100">
         {#if list.isPending}
-          <tr><td class="td py-10 text-center text-slate-500" colspan="10">Loading creators…</td></tr>
+          <tr><td class="td py-10 text-center text-stone-500" colspan="10">Loading creators…</td></tr>
         {:else if !rows.length}
-          <tr><td class="td py-10 text-center text-slate-500" colspan="10">No creators yet. Add an X handle above.</td></tr>
+          <tr><td class="td py-10 text-center text-stone-500" colspan="10">No creators yet. Add an X handle above.</td></tr>
         {/if}
         {#each rows as p, i (p.handle)}
-          <tr class="cursor-pointer transition hover:bg-blue-50/40" onclick={() => goto(`/creators/${p.handle}`)}>
-            <td class="td text-center text-xl font-bold text-slate-400 tabular-nums">{i + 1}.</td>
+          <tr class="cursor-pointer transition hover:bg-white/60" onclick={() => goto(`/creators/${p.handle}`)}>
+            <td class="td text-center text-xl font-bold text-stone-400 tabular-nums">{i + 1}.</td>
             <td class="td">
               <div class="flex items-center gap-3">
                 <Avatar src={p.avatarUrl} name={p.displayName ?? p.screenName} size={40} />
                 <div class="min-w-0">
-                  <a href="/creators/{p.handle}" class="block truncate font-semibold text-slate-900 hover:underline">{p.displayName ?? p.screenName}</a>
-                  <span class="text-xs text-slate-500">@{p.screenName}</span>
+                  <a href="/creators/{p.handle}" class="block truncate font-semibold text-stone-900 hover:underline">{p.displayName ?? p.screenName}</a>
+                  <span class="text-xs text-stone-500">@{p.screenName}</span>
                   {#if p.status === "queued" || p.status === "fetching"}
-                    <span class="mt-0.5 flex items-center gap-1.5 text-xs text-blue-700"><span class="spinner"></span>{p.statusNote ?? "Waiting to fetch"}</span>
+                    <span class="mt-0.5 flex items-center gap-1.5 text-xs text-moss-700"><span class="spinner"></span>{p.statusNote ?? "Waiting to fetch"}</span>
                   {:else if p.status === "error"}
                     <span class="mt-0.5 block text-xs text-red-600">{p.statusNote}</span>
                   {/if}
@@ -147,7 +147,7 @@
             <td class="td text-center" onclick={(e) => e.stopPropagation()}>
               <input
                 type="checkbox"
-                class="h-4 w-4 accent-blue-600"
+                class="h-4 w-4 accent-moss-600"
                 checked={p.dailyEnabled}
                 aria-label="Daily fetch for @{p.screenName}"
                 onchange={(e) => setDaily.mutate({ handle: p.handle, enabled: e.currentTarget.checked })}
@@ -158,7 +158,7 @@
       </tbody>
     </table>
   </div>
-  <p class="border-t border-slate-100 px-5 py-3 text-xs text-slate-500">
+  <p class="border-t border-stone-100 px-5 py-3 text-xs text-stone-500">
     Median views use each creator's latest 30 original posts. Engagers are distinct accounts in the replies the hub has read.
   </p>
 </div>

@@ -51,9 +51,9 @@
 
 <div class="card p-4">
   <div class="flex flex-wrap items-center gap-2">
-    <div class="flex gap-1 rounded-lg bg-slate-100 p-1">
+    <div class="flex gap-1 rounded-lg bg-stone-100 p-1">
       {#each windows as [key, label] (key)}
-        <button class="rounded-md px-2.5 py-1 text-sm {win === key ? 'bg-white font-semibold shadow-sm' : 'text-slate-600'}" onclick={() => (win = key)}>{label}</button>
+        <button class="rounded-md px-2.5 py-1 text-sm {win === key ? 'bg-white font-semibold shadow-sm' : 'text-stone-600'}" onclick={() => (win = key)}>{label}</button>
       {/each}
     </div>
     <select class="field py-1.5" bind:value={source} aria-label="Source">
@@ -77,14 +77,14 @@
     </select>
     <input class="field min-w-[180px] flex-1 py-1.5" placeholder="Search text or handle" bind:value={qLive} data-testid="viral-search" />
   </div>
-  <p class="mt-3 text-xs text-slate-500">{feed.isPending ? "Loading…" : `${n(total)} posts`}. Views are shown as X reports them; a dash means X did not return the number.</p>
+  <p class="mt-3 text-xs text-stone-500">{feed.isPending ? "Loading…" : `${n(total)} posts`}. Views are shown as X reports them; a dash means X did not return the number.</p>
 </div>
 
 <div class="mt-5 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
   {#each items as post (post.id)}<PostCard {post} />{/each}
 </div>
 {#if !feed.isPending && !items.length}
-  <p class="card mt-5 p-10 text-center text-slate-500">Nothing in this window yet. Try a longer window, or run a refresh from Refresh & topics.</p>
+  <p class="card mt-5 p-10 text-center text-stone-500">Nothing in this window yet. Try a longer window, or run a refresh from Refresh & topics.</p>
 {/if}
 {#if feed.hasNextPage}
   <div class="mt-6 text-center">

@@ -2,58 +2,81 @@
 
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-ink: #161513;
+  --color-cream: #f8f4ec;
+  --color-moss-50: #f1f6ea;
+  --color-moss-100: #e1edd2;
+  --color-moss-500: #5f9a3a;
+  --color-moss-600: #4c832c;
+  --color-moss-700: #3d6b24;
+  --color-moss-800: #2f531c;
 }
 
 body {
-  @apply bg-slate-50 text-slate-900 antialiased;
+  @apply text-ink antialiased;
+  background: #f7f1e7;
 }
 
+/* Soft dawn sky: generated sky image with a warm gradient fallback. */
 .hero {
-  background: radial-gradient(120% 140% at 80% -10%, #0b5cad 0%, #08306b 45%, #020b24 100%);
+  position: relative;
+  background:
+    linear-gradient(180deg, rgba(250, 246, 238, 0.30) 0%, rgba(250, 246, 238, 0.15) 50%, #f7f1e7 100%),
+    url("/sky.jpg") center 18% / cover no-repeat,
+    linear-gradient(180deg, #e9edf3 0%, #f7eadb 60%, #fbe6cc 100%);
 }
 
 .card {
-  @apply rounded-2xl border border-slate-200 bg-white shadow-[0_10px_40px_-12px_rgba(2,11,36,0.25)];
+  @apply rounded-2xl border border-black/[0.06] bg-white/80 backdrop-blur-md;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 18px 50px -24px rgba(120, 90, 40, 0.28);
 }
 
 .chip {
   @apply inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium;
-  color: color-mix(in srgb, var(--c) 75%, #0f172a);
+  color: color-mix(in srgb, var(--c) 75%, #161513);
   background: color-mix(in srgb, var(--c) 14%, white);
 }
 
 .chip-muted {
-  @apply inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-xs text-slate-600;
+  @apply inline-flex items-center rounded-md bg-black/[0.05] px-2 py-0.5 text-xs text-stone-600;
 }
 
 .pill {
-  @apply rounded-md bg-white/90 px-2.5 py-1 text-sm text-slate-800 transition hover:bg-white;
+  @apply rounded-full border border-black/[0.07] bg-white/80 px-3 py-1 text-sm text-stone-800 transition hover:bg-white;
 }
 .pill[aria-pressed="true"] {
-  @apply bg-blue-500 text-white;
+  @apply border-ink bg-ink text-white;
 }
 
 .btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:opacity-50;
+  @apply inline-flex items-center justify-center gap-2 rounded-full bg-ink px-4 py-2 text-sm font-semibold text-white transition hover:bg-black disabled:opacity-50;
 }
 .btn-light {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 transition hover:bg-slate-50 disabled:opacity-50;
+  @apply inline-flex items-center justify-center gap-2 rounded-full border border-black/10 bg-white/90 px-3.5 py-1.5 text-sm font-medium text-stone-800 transition hover:bg-white disabled:opacity-50;
 }
 .btn-ghost {
-  @apply rounded-md px-2 py-1 font-medium text-blue-700 hover:bg-blue-50;
+  @apply rounded-md px-2 py-1 font-medium text-moss-700 hover:bg-moss-50;
 }
 
 .field {
-  @apply rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20;
+  @apply rounded-full border border-black/10 bg-white/90 px-4 py-2 text-sm text-ink outline-none focus:border-moss-500 focus:ring-2 focus:ring-moss-500/20;
 }
 
 .th {
-  @apply px-3 py-3 text-left text-[11px] font-semibold tracking-[0.08em] whitespace-nowrap text-slate-500 uppercase;
+  @apply px-3 py-3 text-left text-[11px] font-semibold tracking-[0.08em] whitespace-nowrap text-stone-500 uppercase;
 }
 .td {
   @apply px-3 py-3 align-middle;
 }
 
 .spinner {
-  @apply inline-block h-3 w-3 animate-spin rounded-full border-2 border-blue-500 border-t-transparent;
+  @apply inline-block h-3 w-3 animate-spin rounded-full border-2 border-moss-600 border-t-transparent;
+}
+
+.footer {
+  min-height: 720px;
+  background:
+    linear-gradient(180deg, #f7f1e7 0%, rgba(247, 241, 231, 0) 28%),
+    url("/sky.jpg") center bottom / cover no-repeat,
+    #f3ece1;
 }

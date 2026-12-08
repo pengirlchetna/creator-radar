@@ -13,22 +13,22 @@
   const locations = $derived([...new Set((board.data?.trends.items ?? []).map((t) => t.location))]);
 
   const delta = (share: number, prev: number | null) => {
-    if (prev === null) return { text: board.data?.comparable ? "new" : "—", cls: "text-slate-400" };
+    if (prev === null) return { text: board.data?.comparable ? "new" : "—", cls: "text-stone-400" };
     const d = (share - prev) * 100;
-    if (Math.abs(d) < 2) return { text: "steady", cls: "text-slate-400" };
+    if (Math.abs(d) < 2) return { text: "steady", cls: "text-stone-400" };
     return d > 0 ? { text: `▲ ${d.toFixed(0)} pts`, cls: "text-emerald-600" } : { text: `▼ ${(-d).toFixed(0)} pts`, cls: "text-rose-600" };
   };
 </script>
 
 <div class="card flex flex-wrap items-center gap-3 p-4">
-  <div class="flex gap-1 rounded-lg bg-slate-100 p-1">
+  <div class="flex gap-1 rounded-lg bg-stone-100 p-1">
     {#each [["24h", "24 hours"], ["3d", "3 days"], ["7d", "7 days"]] as [key, label] (key)}
-      <button class="rounded-md px-2.5 py-1 text-sm {win === key ? 'bg-white font-semibold shadow-sm' : 'text-slate-600'}" onclick={() => (win = key as typeof win)}>{label}</button>
+      <button class="rounded-md px-2.5 py-1 text-sm {win === key ? 'bg-white font-semibold shadow-sm' : 'text-stone-600'}" onclick={() => (win = key as typeof win)}>{label}</button>
     {/each}
   </div>
   {#if board.data}
-    <p class="text-sm text-slate-600">
-      <b class="text-slate-900">{n(board.data.postCount)}</b> posts in this window, from topic searches and tracked creators.
+    <p class="text-sm text-stone-600">
+      <b class="text-stone-900">{n(board.data.postCount)}</b> posts in this window, from topic searches and tracked creators.
       {#if board.data.comparable}Compared with {n(board.data.previousCount)} posts in the six windows before.{:else}Change against earlier windows shows after a few daily refreshes.{/if}
     </p>
   {/if}
@@ -37,25 +37,25 @@
 {#if board.data}
   <div class="mt-5 grid gap-5 lg:grid-cols-[1.6fr_1fr]">
     <section class="card overflow-hidden">
-      <h2 class="border-b border-slate-100 px-5 py-4 text-base font-bold">Formats</h2>
+      <h2 class="border-b border-stone-100 px-5 py-4 text-base font-bold">Formats</h2>
       {#if !board.data.formats.length}
-        <p class="p-8 text-center text-sm text-slate-500">No posts in this window yet. Run a refresh to pull today's viral posts.</p>
+        <p class="p-8 text-center text-sm text-stone-500">No posts in this window yet. Run a refresh to pull today's viral posts.</p>
       {/if}
-      <ul class="divide-y divide-slate-100">
+      <ul class="divide-y divide-stone-100">
         {#each board.data.formats as f (f.name)}
           {@const d = delta(f.share, f.prevShare)}
           <li class="px-5 py-4">
             <div class="flex items-center gap-3">
               <span class="chip" style="--c:{FORMAT_COLORS[f.name] ?? '#94a3b8'}">{f.name}</span>
-              <span class="h-2 flex-1 rounded-full bg-slate-100"><span class="block h-2 rounded-full" style="width:{(f.posts / maxPosts) * 100}%;background:{FORMAT_COLORS[f.name] ?? '#94a3b8'}"></span></span>
-              <span class="w-44 text-right text-xs text-slate-600 tabular-nums">{f.posts} posts · {pct(f.share, 0)} · <span class={d.cls}>{d.text}</span></span>
+              <span class="h-2 flex-1 rounded-full bg-stone-100"><span class="block h-2 rounded-full" style="width:{(f.posts / maxPosts) * 100}%;background:{FORMAT_COLORS[f.name] ?? '#94a3b8'}"></span></span>
+              <span class="w-44 text-right text-xs text-stone-600 tabular-nums">{f.posts} posts · {pct(f.share, 0)} · <span class={d.cls}>{d.text}</span></span>
             </div>
-            <p class="mt-1.5 text-xs text-slate-500 tabular-nums">{f.authors} authors · median {n(f.medianViews)} views · median {n(f.medianLikes)} likes</p>
+            <p class="mt-1.5 text-xs text-stone-500 tabular-nums">{f.authors} authors · median {n(f.medianViews)} views · median {n(f.medianLikes)} likes</p>
             <ul class="mt-2 space-y-1">
               {#each f.examples as ex (ex.id)}
                 <li class="text-sm">
-                  <a class="text-slate-800 hover:text-blue-700 hover:underline" href={ex.url} target="_blank" rel="noreferrer">“{ex.hook}”</a>
-                  <span class="text-xs text-slate-400"> @{ex.screenName} · {n(ex.views)} views</span>
+                  <a class="text-stone-800 hover:text-moss-700 hover:underline" href={ex.url} target="_blank" rel="noreferrer">“{ex.hook}”</a>
+                  <span class="text-xs text-stone-400"> @{ex.screenName} · {n(ex.views)} views</span>
                 </li>
               {/each}
             </ul>
@@ -66,18 +66,18 @@
 
     <div class="flex flex-col gap-5">
       <section class="card overflow-hidden">
-        <div class="flex items-baseline justify-between border-b border-slate-100 px-5 py-4">
+        <div class="flex items-baseline justify-between border-b border-stone-100 px-5 py-4">
           <h2 class="text-base font-bold">Trending on X</h2>
-          <span class="text-xs text-slate-500">{ago(board.data.trends.capturedAt)}</span>
+          <span class="text-xs text-stone-500">{ago(board.data.trends.capturedAt)}</span>
         </div>
-        {#if !locations.length}<p class="p-6 text-sm text-slate-500">No trends captured yet.</p>{/if}
+        {#if !locations.length}<p class="p-6 text-sm text-stone-500">No trends captured yet.</p>{/if}
         {#each locations as loc (loc)}
           <div class="px-5 py-3">
-            <h3 class="text-[11px] font-semibold tracking-[0.08em] text-slate-500 uppercase">{loc}</h3>
+            <h3 class="text-[11px] font-semibold tracking-[0.08em] text-stone-500 uppercase">{loc}</h3>
             <ol class="mt-2 flex flex-wrap gap-1.5">
               {#each board.data.trends.items.filter((t) => t.location === loc).slice(0, 15) as t (t.id)}
                 <li>
-                  <a class="chip-muted hover:bg-blue-50 hover:text-blue-800" href={t.url ?? `https://x.com/search?q=${encodeURIComponent(t.name)}`} target="_blank" rel="noreferrer"
+                  <a class="chip-muted hover:bg-moss-50 hover:text-moss-800" href={t.url ?? `https://x.com/search?q=${encodeURIComponent(t.name)}`} target="_blank" rel="noreferrer"
                     >{t.rank ? `${t.rank}. ` : ""}{t.name}</a
                   >
                 </li>
@@ -88,15 +88,15 @@
       </section>
 
       <section class="card overflow-hidden">
-        <h2 class="border-b border-slate-100 px-5 py-4 text-base font-bold">Hook types</h2>
+        <h2 class="border-b border-stone-100 px-5 py-4 text-base font-bold">Hook types</h2>
         <table class="w-full text-sm">
-          <tbody class="divide-y divide-slate-100">
+          <tbody class="divide-y divide-stone-100">
             {#each board.data.hookTypes as h (h.name)}
               {@const d = delta(h.share, h.prevShare)}
               <tr>
                 <td class="td pl-5" title={h.examples[0]?.hook ?? ""}>{h.name}</td>
                 <td class="td text-right tabular-nums">{h.posts}</td>
-                <td class="td text-right text-xs text-slate-500 tabular-nums">{n(h.medianViews)} med. views</td>
+                <td class="td text-right text-xs text-stone-500 tabular-nums">{n(h.medianViews)} med. views</td>
                 <td class="td pr-5 text-right text-xs {d.cls}">{d.text}</td>
               </tr>
             {/each}
@@ -105,5 +105,5 @@
       </section>
     </div>
   </div>
-  <p class="mt-4 text-xs text-slate-500">Formats and hook types are labelled by a model from each post's text and media, so treat them as observed patterns, not proof of what drove reach. Share change is in percentage points against the six windows before.</p>
+  <p class="mt-4 text-xs text-stone-500">Formats and hook types are labelled by a model from each post's text and media, so treat them as observed patterns, not proof of what drove reach. Share change is in percentage points against the six windows before.</p>
 {/if}

@@ -29,10 +29,10 @@
     href === "/" ? page.url.pathname === "/" || page.url.pathname.startsWith("/creators") : page.url.pathname.startsWith(href);
 </script>
 
-<div class="hero text-white">
+<div class="hero text-ink">
   <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-3 px-5 pt-6">
     <a href="/" class="flex items-center gap-2.5">
-      <span class="grid h-8 w-8 place-items-center rounded-lg bg-blue-500 shadow-inner">
+      <span class="grid h-8 w-8 place-items-center rounded-full bg-ink">
         <svg viewBox="0 0 24 24" class="h-4.5 w-4.5" fill="none" stroke="white" stroke-width="2.4" stroke-linecap="round"
           ><circle cx="12" cy="12" r="3" /><path d="M5 12a7 7 0 0 1 7-7M19 12a7 7 0 0 1-7 7" /></svg
         >
@@ -44,13 +44,13 @@
         {#each nav as item (item.href)}
           <a
             href={item.href}
-            class="rounded-md px-3 py-1.5 font-medium transition {active(item.href)
-              ? 'bg-white/15 text-white'
-              : 'text-blue-100/80 hover:bg-white/10 hover:text-white'}">{item.label}</a
+            class="rounded-full px-3.5 py-1.5 font-medium transition {active(item.href)
+              ? 'bg-white/80 text-ink shadow-sm'
+              : 'text-stone-600 hover:bg-white/50 hover:text-ink'}">{item.label}</a
           >
         {/each}
       </nav>
-      <div class="ml-auto flex items-center gap-3 text-xs text-blue-100/90">
+      <div class="ml-auto flex items-center gap-3 text-xs text-stone-600">
         {#if status.data.running}
           <span class="flex items-center gap-2"><span class="spinner"></span> Refreshing now…</span>
         {:else}
@@ -63,7 +63,7 @@
           >{status.data.scheduleActive ? `Next ${istTime(status.data.nextRunAt)}` : "Daily refresh off"}</span
         >
         <button
-          class="rounded-md bg-white/15 px-2.5 py-1 font-semibold text-white hover:bg-white/25 disabled:opacity-50"
+          class="rounded-full bg-ink px-3.5 py-1.5 font-semibold text-white hover:bg-black disabled:opacity-50"
           disabled={!!status.data.running || runNow.isPending}
           onclick={() => runNow.mutate({})}>Refresh now</button
         >
@@ -71,16 +71,16 @@
     {/if}
   </div>
   {#if status.isSuccess}
-    <header class="mx-auto max-w-4xl px-5 pt-12 pb-28 text-center">
-      <h1 class="text-4xl font-extrabold tracking-tight sm:text-5xl">{hero.title}</h1>
-      {#if hero.sub}<p class="mx-auto mt-4 max-w-2xl text-lg text-blue-100/90">{hero.sub}</p>{/if}
+    <header class="mx-auto max-w-4xl px-5 pt-14 pb-28 text-center">
+      <h1 class="text-4xl font-semibold tracking-[-0.03em] text-ink sm:text-[3.4rem] sm:leading-[1.05]">{hero.title}</h1>
+      {#if hero.sub}<p class="mx-auto mt-4 max-w-2xl text-lg text-stone-600">{hero.sub}</p>{/if}
     </header>
   {:else}
     <div class="mx-auto max-w-md px-5 pt-24 pb-40 text-center">
       {#if status.isPending}
-        <p class="text-blue-100">Loading…</p>
+        <p class="text-stone-500">Loading…</p>
       {:else}
-        <p class="text-red-200">{status.error?.message ?? "Something went wrong"}</p>
+        <p class="text-red-700">{status.error?.message ?? "Something went wrong"}</p>
       {/if}
     </div>
   {/if}
@@ -90,4 +90,27 @@
   <main class="mx-auto -mt-20 max-w-6xl px-5 pb-20">
     {@render children()}
   </main>
+  <footer class="footer">
+    <div class="mx-auto flex max-w-6xl flex-wrap items-start justify-between gap-8 px-5 pt-14">
+      <div class="max-w-sm">
+        <a href="/" class="flex items-center gap-2 text-lg font-semibold tracking-tight">
+          <span class="grid h-7 w-7 place-items-center rounded-full bg-ink"
+            ><svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="none" stroke="white" stroke-width="2.6" stroke-linecap="round"
+              ><circle cx="12" cy="12" r="3" /><path d="M5 12a7 7 0 0 1 7-7M19 12a7 7 0 0 1-7 7" /></svg
+            ></span
+          >Creator Radar</a
+        >
+        <p class="mt-3 text-[15px] leading-relaxed text-stone-600">
+          Viral posts, hooks, engagers and 24-hour formats from the creators and growth leads you follow.
+        </p>
+      </div>
+      <nav class="flex flex-col gap-2 text-sm text-stone-600">
+        <span class="mb-1 font-medium text-ink">Hub</span>
+        {#each nav as item (item.href)}<a class="hover:text-ink" href={item.href}>{item.label}</a>{/each}
+      </nav>
+    </div>
+    <div class="mx-auto mt-10 flex max-w-6xl justify-between border-t border-black/[0.08] px-5 pt-4 text-xs text-stone-600">
+      <span>Data refreshes daily at 10:00 IST</span><span>Creator Radar ©2026</span>
+    </div>
+  </footer>
 {/if}

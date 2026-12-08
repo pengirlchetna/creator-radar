@@ -42,31 +42,31 @@
   }
 </script>
 
-<article class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+<article class="flex flex-col gap-3 rounded-xl border border-stone-200 bg-white p-4 shadow-sm">
   <header class="flex items-center gap-3">
-    {#if rank}<span class="w-7 text-lg font-bold text-slate-400 tabular-nums">{rank}.</span>{/if}
+    {#if rank}<span class="w-7 text-lg font-bold text-stone-400 tabular-nums">{rank}.</span>{/if}
     {#if showAuthor}
       <Avatar src={post.authorAvatar} name={post.authorName ?? post.screenName} size={32} />
       <div class="min-w-0 flex-1 leading-tight">
-        <a href={post.tracked ? `/creators/${post.handle}` : `https://x.com/${post.screenName}`} class="block truncate text-sm font-semibold text-slate-900 hover:underline"
+        <a href={post.tracked ? `/creators/${post.handle}` : `https://x.com/${post.screenName}`} class="block truncate text-sm font-semibold text-stone-900 hover:underline"
           >{post.authorName ?? post.screenName}</a
         >
-        <span class="text-xs text-slate-500"
+        <span class="text-xs text-stone-500"
           >@{post.screenName}{#if post.authorFollowers} · {n(post.authorFollowers)} followers{/if}</span
         >
       </div>
     {:else}
       <div class="flex-1"></div>
     {/if}
-    <span class="text-xs whitespace-nowrap text-slate-500">{postDate(post.createdAt)}</span>
+    <span class="text-xs whitespace-nowrap text-stone-500">{postDate(post.createdAt)}</span>
   </header>
 
   <div>
-    <p class="text-[15px] leading-snug font-semibold text-slate-900">{post.hook || "(no text)"}</p>
+    <p class="text-[15px] leading-snug font-semibold text-stone-900">{post.hook || "(no text)"}</p>
     {#if body}
-      <p class="mt-1 text-sm whitespace-pre-line text-slate-600 {open ? '' : 'line-clamp-3'}">{body}</p>
+      <p class="mt-1 text-sm whitespace-pre-line text-stone-600 {open ? '' : 'line-clamp-3'}">{body}</p>
       {#if body.length > 180}
-        <button class="mt-1 text-xs font-medium text-blue-700 hover:underline" onclick={() => (open = !open)}
+        <button class="mt-1 text-xs font-medium text-moss-700 hover:underline" onclick={() => (open = !open)}
           >{open ? "Show less" : "Show more"}</button
         >
       {/if}
@@ -82,10 +82,10 @@
     {#if post.topic}<span class="chip-muted">{post.topic}</span>{/if}
   </div>
 
-  <footer class="mt-auto flex items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs text-slate-600">
+  <footer class="mt-auto flex items-center justify-between gap-2 border-t border-stone-100 pt-3 text-xs text-stone-600">
     <div class="flex flex-wrap gap-x-3 gap-y-1 tabular-nums">
-      <span title="Views"><b class="text-slate-900">{n(post.views)}</b> views</span>
-      <span title="Likes"><b class="text-slate-900">{n(post.likes)}</b> likes</span>
+      <span title="Views"><b class="text-stone-900">{n(post.views)}</b> views</span>
+      <span title="Likes"><b class="text-stone-900">{n(post.likes)}</b> likes</span>
       <span title="Reposts">{n(post.reposts)} reposts</span>
       <span title="Replies">{n(post.replies)} replies</span>
       <span title="Bookmarks">{n(post.bookmarks)} saves</span>
