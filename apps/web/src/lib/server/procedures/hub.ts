@@ -14,6 +14,11 @@ const platformEnum = z.enum(["x", "ig"]).default("x");
 const onPlatform = (platform: "x" | "ig", col: AnyColumn) =>
   platform === "ig" ? like(col, "ig:%") : notLike(col, "ig:%");
 
+/** Instagram rule: a reel counts as viral only when it beats its own creator's average views,
+ *  taken from that creator's tracked timeline. Accounts without a timeline have no baseline, so they are left out. */
+const beatsOwnAverage = sql`posts.views > (select avg(b.views) from posts b where b.handle = posts.handle and b.tracked = 1 and b.views is not null)`;
+const igAboveAvg = (platform: "x" | "ig") => (platform === "ig" ? beatsOwnAverage : undefined);
+
 const windowSecs = { "24h": 86400, "3d": 3 * 86400, "7d": 7 * 86400, "30d": 30 * 86400, all: 0 } as const;
 const windowEnum = z.enum(["24h", "3d", "7d", "30d", "all"]);
 const sinceFor = (w: keyof typeof windowSecs) =>
@@ -268,6 +273,7 @@ export const viralPosts = ownerProcedure
     const since = sinceFor(input.window);
     const where = and(
       onPlatform(input.platform, posts.handle),
+      igAboveAvg(input.platform),
       since ? gte(posts.createdAt, since) : undefined,
       input.source === "viral"
         ? eq(posts.viral, true)
@@ -312,7 +318,7 @@ export const formatsBoard = ownerProcedure
     const rows = await db
       .select(postCols)
       .from(posts)
-      .where(and(onPlatform(input.platform, posts.handle), gte(posts.createdAt, prevSince), or(eq(posts.viral, true), eq(posts.tracked, true))));
+      .where(and(onPlatform(input.platform, posts.handle), igAboveAvg(input.platform), gte(posts.createdAt, prevSince), or(eq(posts.viral, true), eq(posts.tracked, true))));
     const current = rows.filter((r) => r.createdAt >= since);
     const previous = rows.filter((r) => r.createdAt < since);
     // Viral searches only start on the first refresh, so the earlier windows hold just

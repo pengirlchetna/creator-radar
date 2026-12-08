@@ -68,17 +68,12 @@
       <div class="flex rounded-full bg-white/60 p-1 text-sm shadow-sm" role="group" aria-label="Network" data-testid="platform-switch">
         {#each [{ id: "x", label: "X" }, { id: "ig", label: "Instagram" }] as o (o.id)}
           <button
-            class="flex items-center gap-1.5 rounded-full px-3 py-1 font-semibold transition {plat.p === o.id
+            class="rounded-full px-3 py-1 font-semibold transition {plat.p === o.id
               ? 'bg-ink text-white'
               : 'text-stone-600 hover:text-ink'}"
             aria-pressed={plat.p === o.id}
             onclick={() => pick(o.id as "x" | "ig")}
           >
-            {#if o.id === "x"}
-              <svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="currentColor"><path d="M17.8 3h3.1l-6.8 7.8 8 10.2h-6.3l-4.9-6.4L5.3 21H2.2l7.3-8.3L1.8 3h6.4l4.4 5.9L17.8 3Zm-1.1 16.2h1.7L7.4 4.7H5.6l11.1 14.5Z" /></svg>
-            {:else}
-              <svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" /></svg>
-            {/if}
             {o.label}
           </button>
         {/each}
