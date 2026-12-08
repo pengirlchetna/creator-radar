@@ -8,7 +8,8 @@
     "dev": "vite dev",
     "build": "vite build",
     "start": "bun build/index.js",
-    "check-types": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings"
+    "check-types": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+    "db:push": "drizzle-kit push"
   },
   "devDependencies": {
     "@libsql/client": "^0.18.0",

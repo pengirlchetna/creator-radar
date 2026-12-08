@@ -1,0 +1,98 @@
+<script lang="ts">
+  import Avatar from "./Avatar.svelte";
+  import { n, postDate, FORMAT_COLORS } from "$lib/format";
+
+  type Post = {
+    id: string;
+    handle: string;
+    screenName: string;
+    authorName: string | null;
+    authorAvatar: string | null;
+    authorFollowers: number | null;
+    url: string;
+    text: string;
+    hook: string;
+    createdAt: number;
+    views: number | null;
+    likes: number | null;
+    reposts: number | null;
+    replies: number | null;
+    bookmarks: number | null;
+    mediaType: string | null;
+    isArticle: boolean;
+    tracked: boolean;
+    viral: boolean;
+    topic: string | null;
+    format: string | null;
+    hookType: string | null;
+  };
+  let { post, rank, showAuthor = true }: { post: Post; rank?: number; showAuthor?: boolean } = $props();
+  let copied = $state(false);
+  let open = $state(false);
+
+  const body = $derived.by(() => {
+    const clean = post.text.replace(/https?:\/\/(t\.co|x\.com\/i\/article)\/\S+/g, "").trim();
+    return (post.hook && clean.startsWith(post.hook) ? clean.slice(post.hook.length) : clean).trim();
+  });
+
+  async function copy() {
+    await navigator.clipboard.writeText(post.hook);
+    copied = true;
+    setTimeout(() => (copied = false), 1500);
+  }
+</script>
+
+<article class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+  <header class="flex items-center gap-3">
+    {#if rank}<span class="w-7 text-lg font-bold text-slate-400 tabular-nums">{rank}.</span>{/if}
+    {#if showAuthor}
+      <Avatar src={post.authorAvatar} name={post.authorName ?? post.screenName} size={32} />
+      <div class="min-w-0 flex-1 leading-tight">
+        <a href={post.tracked ? `/creators/${post.handle}` : `https://x.com/${post.screenName}`} class="block truncate text-sm font-semibold text-slate-900 hover:underline"
+          >{post.authorName ?? post.screenName}</a
+        >
+        <span class="text-xs text-slate-500"
+          >@{post.screenName}{#if post.authorFollowers} · {n(post.authorFollowers)} followers{/if}</span
+        >
+      </div>
+    {:else}
+      <div class="flex-1"></div>
+    {/if}
+    <span class="text-xs whitespace-nowrap text-slate-500">{postDate(post.createdAt)}</span>
+  </header>
+
+  <div>
+    <p class="text-[15px] leading-snug font-semibold text-slate-900">{post.hook || "(no text)"}</p>
+    {#if body}
+      <p class="mt-1 text-sm whitespace-pre-line text-slate-600 {open ? '' : 'line-clamp-3'}">{body}</p>
+      {#if body.length > 180}
+        <button class="mt-1 text-xs font-medium text-blue-700 hover:underline" onclick={() => (open = !open)}
+          >{open ? "Show less" : "Show more"}</button
+        >
+      {/if}
+    {/if}
+  </div>
+
+  <div class="flex flex-wrap items-center gap-1.5">
+    {#if post.format}
+      <span class="chip" style="--c:{FORMAT_COLORS[post.format] ?? '#94a3b8'}">{post.format}</span>
+    {/if}
+    {#if post.hookType}<span class="chip-muted">Hook: {post.hookType}</span>{/if}
+    {#if post.isArticle}<span class="chip-muted">X Article</span>{:else if post.mediaType}<span class="chip-muted">{post.mediaType}</span>{/if}
+    {#if post.topic}<span class="chip-muted">{post.topic}</span>{/if}
+  </div>
+
+  <footer class="mt-auto flex items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs text-slate-600">
+    <div class="flex flex-wrap gap-x-3 gap-y-1 tabular-nums">
+      <span title="Views"><b class="text-slate-900">{n(post.views)}</b> views</span>
+      <span title="Likes"><b class="text-slate-900">{n(post.likes)}</b> likes</span>
+      <span title="Reposts">{n(post.reposts)} reposts</span>
+      <span title="Replies">{n(post.replies)} replies</span>
+      <span title="Bookmarks">{n(post.bookmarks)} saves</span>
+    </div>
+    <div class="flex shrink-0 gap-1">
+      <button class="btn-ghost" onclick={copy} data-testid="copy-hook">{copied ? "Copied" : "Copy hook"}</button>
+      <a class="btn-ghost" href={post.url} target="_blank" rel="noreferrer">Open ↗</a>
+    </div>
+  </footer>
+</article>

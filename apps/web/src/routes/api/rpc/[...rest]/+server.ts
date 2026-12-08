@@ -9,7 +9,7 @@ const handler = new RPCHandler(router, { plugins: [new CORSPlugin()] });
 export const fallback: RequestHandler = async ({ request }) => {
   const { matched, response } = await handler.handle(request, {
     prefix: "/api/rpc",
-    context: {},
+    context: { headers: request.headers },
   });
 
   if (!matched) error(404, "No such procedure");
