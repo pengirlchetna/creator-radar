@@ -6,8 +6,23 @@ import type { PostRow, ReplyRow } from "./x";
 const chunk = <T>(arr: T[], n: number) =>
   Array.from({ length: Math.ceil(arr.length / n) }, (_, i) => arr.slice(i * n, i * n + n));
 
+/** Database writes are idempotent upserts, so a dropped connection is retried. */
+async function retry<T>(fn: () => Promise<T>, tries = 3): Promise<T> {
+  for (let i = 1; ; i++) {
+    try {
+      return await fn();
+    } catch (error) {
+      if (i >= tries) throw error;
+      await new Promise((r) => setTimeout(r, 1500 * i));
+    }
+  }
+}
+
+export const savePosts = (...args: Parameters<typeof savePostsOnce>) => retry(() => savePostsOnce(...args));
+export const saveReplies = (...args: Parameters<typeof saveRepliesOnce>) => retry(() => saveRepliesOnce(...args));
+
 /** Upserts posts, refreshing metrics and keeping tracked/viral flags once set. Returns ids that were new. */
-export async function savePosts(
+async function savePostsOnce(
   rows: PostRow[],
   flags: { tracked?: boolean; viral?: boolean; topic?: string | null },
 ): Promise<string[]> {
@@ -46,6 +61,7 @@ export async function savePosts(
           tracked: sql`max(${posts.tracked}, excluded.tracked)`,
           viral: sql`max(${posts.viral}, excluded.viral)`,
           topic: sql`coalesce(${posts.topic}, excluded.topic)`,
+          cta: sql`coalesce(excluded.cta, ${posts.cta})`,
           updatedAt: now,
         },
       });
@@ -53,14 +69,15 @@ export async function savePosts(
   return unique.filter((r) => !existing.has(r.id)).map((r) => r.id);
 }
 
-export async function saveReplies(
+async function saveRepliesOnce(
   profileHandle: string,
   rootId: string,
   rows: ReplyRow[],
   repliesAtScan: number | null,
 ) {
   const own = profileHandle.toLowerCase();
-  const others = rows.filter((r) => r.authorHandle.toLowerCase() !== own);
+  const self = own.replace(/^ig:/, "");
+  const others = rows.filter((r) => r.authorHandle.toLowerCase() !== self);
   for (const part of chunk(others, 40)) {
     await db
       .insert(replies)

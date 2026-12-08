@@ -3,14 +3,15 @@
   import { orpc } from "$lib/rpc";
   import { hero } from "$lib/hero.svelte";
   import { n, istTime } from "$lib/format";
+  import { plat } from "$lib/platform.svelte";
 
   hero.title = "Refresh and topics";
-  hero.sub = "The daily refresh pulls X trends, the top posts for each topic below and new posts from creators with daily fetch on.";
+  hero.sub = "The daily refresh pulls X trends, the top X posts and Instagram reels for each topic below, and new posts from creators with daily fetch on.";
 
   const qc = useQueryClient();
   const status = createQuery(() => orpc.status.queryOptions());
   const runs = createQuery(() => ({ ...orpc.runs.list.queryOptions(), refetchInterval: 8000 }));
-  const topics = createQuery(() => orpc.topics.list.queryOptions());
+  const topics = createQuery(() => orpc.topics.list.queryOptions({ input: { platform: plat.p } }));
   const done = () => qc.invalidateQueries();
   const save = createMutation(() => ({ ...orpc.topics.save.mutationOptions(), onSuccess: done }));
   const remove = createMutation(() => ({ ...orpc.topics.remove.mutationOptions(), onSuccess: done }));
@@ -45,7 +46,7 @@
   </section>
 
   <section class="card overflow-hidden">
-    <h2 class="border-b border-stone-100 px-5 py-4 text-base font-bold">Viral search topics</h2>
+    <h2 class="border-b border-stone-100 px-5 py-4 text-base font-bold">Viral search topics, {plat.p === "ig" ? "Instagram" : "X"}</h2>
     <ul class="divide-y divide-stone-100">
       {#each topics.data ?? [] as t (t.id)}
         <li class="flex items-start gap-3 px-5 py-3">
@@ -54,7 +55,7 @@
             class="mt-1 h-4 w-4 accent-moss-600"
             checked={t.enabled}
             aria-label="Use {t.label}"
-            onchange={(e) => save.mutate({ id: t.id, label: t.label, query: t.query, minLikes: t.minLikes, enabled: e.currentTarget.checked })}
+            onchange={(e) => save.mutate({ id: t.id, label: t.label, query: t.query, minLikes: t.minLikes, enabled: e.currentTarget.checked, platform: plat.p })}
           />
           <div class="min-w-0 flex-1">
             <p class="font-semibold">{t.label}</p>
@@ -70,14 +71,14 @@
       onsubmit={(e) => {
         e.preventDefault();
         if (!label.trim() || !query.trim()) return;
-        save.mutate({ label, query, minLikes, enabled: true }, { onSuccess: () => ((label = ""), (query = "")) });
+        save.mutate({ label, query, minLikes, enabled: true, platform: plat.p }, { onSuccess: () => ((label = ""), (query = "")) });
       }}
     >
       <input class="field" placeholder="Label" bind:value={label} />
       <input class="field font-mono" placeholder={'"cold email" OR outbound'} bind:value={query} />
       <input class="field" type="number" min="0" bind:value={minLikes} aria-label="Minimum likes" />
       <button class="btn">Add</button>
-      <p class="text-xs text-stone-500 sm:col-span-4">X search syntax. Words are ANDed, so join alternatives with OR. Each topic costs one search page a day.</p>
+      <p class="text-xs text-stone-500 sm:col-span-4">{#if plat.p === "ig"}A plain keyword, searched in Instagram reels. Reels from the last 30 days above the like bar are kept. Separate keywords with |, each costs one search page a day.{:else}X search syntax. Words are ANDed, so join alternatives with OR. Each topic costs one search page a day.{/if}</p>
     </form>
   </section>
 </div>

@@ -42,7 +42,7 @@ export async function classifyPosts(ids: string[]) {
         schema,
         system:
           "You label X (Twitter) posts. For each post give its content format and the type of its opening hook. " +
-          "Use 'Demo video' only when media=video shows a product or workflow. Use 'Long-form article' when media=article. " +
+          "Use 'Demo video' only when media=video or media=reel shows a product or workflow (for Instagram reels, judge from the caption). Carousels that teach steps are 'Listicle or steps'. Use 'Long-form article' when media=article. " +
           "Use 'Thread' when the text signals a thread (🧵, 1/, 'a thread'). Return every id exactly once.",
         prompt,
       });

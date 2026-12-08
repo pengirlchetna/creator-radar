@@ -1,6 +1,7 @@
 <script lang="ts">
   import Avatar from "./Avatar.svelte";
   import { n, postDate, FORMAT_COLORS } from "$lib/format";
+  import { NET, platformOf } from "$lib/platform.svelte";
 
   type Post = {
     id: string;
@@ -25,8 +26,11 @@
     topic: string | null;
     format: string | null;
     hookType: string | null;
+    cta?: string | null;
   };
   let { post, rank, showAuthor = true }: { post: Post; rank?: number; showAuthor?: boolean } = $props();
+  const ig = $derived(platformOf(post.id) === "ig");
+  const net = $derived(NET[ig ? "ig" : "x"]);
   let copied = $state(false);
   let open = $state(false);
 
@@ -48,7 +52,7 @@
     {#if showAuthor}
       <Avatar src={post.authorAvatar} name={post.authorName ?? post.screenName} size={32} />
       <div class="min-w-0 flex-1 leading-tight">
-        <a href={post.tracked ? `/creators/${post.handle}` : `https://x.com/${post.screenName}`} class="block truncate text-sm font-semibold text-stone-900 hover:underline"
+        <a href={post.tracked ? `/creators/${post.handle}` : net.profileUrl(post.screenName)} class="block truncate text-sm font-semibold text-stone-900 hover:underline"
           >{post.authorName ?? post.screenName}</a
         >
         <span class="text-xs text-stone-500"
@@ -79,6 +83,7 @@
     {/if}
     {#if post.hookType}<span class="chip-muted">Hook: {post.hookType}</span>{/if}
     {#if post.isArticle}<span class="chip-muted">X Article</span>{:else if post.mediaType}<span class="chip-muted">{post.mediaType}</span>{/if}
+    {#if post.cta}<span class="chip-muted" title="The caption asks people to comment this word">Comment “{post.cta}”</span>{/if}
     {#if post.topic}<span class="chip-muted">{post.topic}</span>{/if}
   </div>
 
@@ -86,9 +91,9 @@
     <div class="flex flex-wrap gap-x-3 gap-y-1 tabular-nums">
       <span title="Views"><b class="text-stone-900">{n(post.views)}</b> views</span>
       <span title="Likes"><b class="text-stone-900">{n(post.likes)}</b> likes</span>
-      <span title="Reposts">{n(post.reposts)} reposts</span>
-      <span title="Replies">{n(post.replies)} replies</span>
-      <span title="Bookmarks">{n(post.bookmarks)} saves</span>
+      <span>{n(post.reposts)} {net.reposts}</span>
+      <span>{n(post.replies)} {net.replies}</span>
+      {#if !ig}<span title="Bookmarks">{n(post.bookmarks)} saves</span>{/if}
     </div>
     <div class="flex shrink-0 gap-1">
       <button class="btn-ghost" onclick={copy} data-testid="copy-hook">{copied ? "Copied" : "Copy hook"}</button>

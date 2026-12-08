@@ -34,6 +34,7 @@ export type PostRow = {
   bookmarks: number | null;
   mediaType: string | null;
   isArticle: boolean;
+  cta?: string | null;
 };
 
 /** Turns a tweet from user_posts or search into a post row; null for replies and reposts. */

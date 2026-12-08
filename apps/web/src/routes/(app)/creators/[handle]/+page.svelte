@@ -7,9 +7,11 @@
   import { n, ago, postDate, FORMAT_COLORS } from "$lib/format";
   import Avatar from "$lib/components/Avatar.svelte";
   import PostCard from "$lib/components/PostCard.svelte";
+  import { NET, platformOf } from "$lib/platform.svelte";
 
   const qc = useQueryClient();
   const handle = $derived(page.params.handle ?? "");
+  const net = $derived(NET[platformOf(handle)]);
   const q = createQuery(() => ({
     ...orpc.profiles.get.queryOptions({ input: { handle } }),
     refetchInterval: (s: { state: { data?: { profile: { status: string; busy: boolean } } } }) => {
@@ -19,7 +21,7 @@
   }));
   $effect(() => {
     const p = q.data?.profile;
-    hero.title = p ? (p.displayName ?? `@${p.screenName}`) : `@${handle}`;
+    hero.title = p ? (p.displayName ?? `@${p.screenName}`) : `@${handle.replace(/^ig:/, "")}`;
     hero.sub = p?.bio ?? "";
   });
 
@@ -50,7 +52,7 @@
     <div class="flex flex-wrap items-center gap-4">
       <Avatar src={p.avatarUrl} name={p.displayName ?? p.screenName} size={64} />
       <div class="min-w-0 flex-1">
-        <a class="text-lg font-bold hover:underline" href="https://x.com/{p.screenName}" target="_blank" rel="noreferrer">@{p.screenName} ↗</a>
+        <a class="text-lg font-bold hover:underline" href={net.profileUrl(p.screenName)} target="_blank" rel="noreferrer">@{p.screenName} on {net.name} ↗</a>
         <div class="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-sm text-stone-600 tabular-nums">
           <span><b class="text-stone-900">{n(p.followers)}</b> followers</span>
           <span>Median views, latest 30: <b class="text-stone-900">{n(p.medianViews30)}</b></span>
@@ -121,8 +123,8 @@
       <table class="w-full text-sm">
         <thead class="border-b border-stone-200">
           <tr>
-            <th class="th w-10"></th><th class="th">Account</th><th class="th text-right">Posts replied to</th>
-            <th class="th text-right">Replies</th><th class="th text-right">Likes on replies</th><th class="th">Latest reply</th>
+            <th class="th w-10"></th><th class="th">Account</th><th class="th text-right">Posts {net.replies === "comments" ? "commented on" : "replied to"}</th>
+            <th class="th text-right capitalize">{net.replies}</th><th class="th text-right">Likes on {net.replies}</th><th class="th">Latest {net.replies === "comments" ? "comment" : "reply"}</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-stone-100">
@@ -130,7 +132,7 @@
             <tr>
               <td class="td text-stone-400 tabular-nums">{i + 1}.</td>
               <td class="td">
-                <a class="font-semibold hover:underline" href="https://x.com/{e.handle}" target="_blank" rel="noreferrer">{e.name ?? e.handle}</a>
+                <a class="font-semibold hover:underline" href={net.profileUrl(e.handle)} target="_blank" rel="noreferrer">{e.name ?? e.handle}</a>
                 <span class="block text-xs text-stone-500">@{e.handle}</span>
               </td>
               <td class="td text-right font-semibold tabular-nums">{e.posts}</td>
@@ -145,7 +147,7 @@
         </tbody>
       </table>
       <p class="border-t border-stone-100 px-4 py-3 text-xs text-stone-500">
-        From {n(q.data.replyScan.total)} replies under {n(q.data.replyScan.roots)} of their posts. Ranked by how many different posts each account replied to. Reply pages are partial for big threads, so counts are a floor.
+        From {n(q.data.replyScan.total)} {net.replies} under {n(q.data.replyScan.roots)} of their posts. Ranked by how many different posts each account {net.replies === "comments" ? "commented on" : "replied to"}. Only the first page of {net.replies} is read on big posts, so counts are a floor.{#if net.replies === "comments"} On "Comment X" posts most comments are the keyword itself.{/if}
       </p>
     </div>
   {/if}

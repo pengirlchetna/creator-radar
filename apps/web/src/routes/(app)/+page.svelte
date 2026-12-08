@@ -5,13 +5,20 @@
   import { hero } from "$lib/hero.svelte";
   import { n, pct, FORMAT_COLORS } from "$lib/format";
   import Avatar from "$lib/components/Avatar.svelte";
+  import { plat, NET } from "$lib/platform.svelte";
 
-  hero.title = "The creators you're studying";
-  hero.sub = "Add any X profile to pull their best posts to date, keep a daily feed of their new posts and see who keeps showing up in their replies.";
+  const net = $derived(NET[plat.p]);
+  $effect(() => {
+    hero.title = plat.p === "ig" ? "The Instagram creators you're studying" : "The creators you're studying";
+    hero.sub =
+      plat.p === "ig"
+        ? "Add any public Instagram account to pull its best reels and posts, keep a daily feed of new ones and see who keeps showing up in the comments."
+        : "Add any X profile to pull their best posts to date, keep a daily feed of their new posts and see who keeps showing up in their replies.";
+  });
 
   const qc = useQueryClient();
   const list = createQuery(() => ({
-    ...orpc.profiles.list.queryOptions(),
+    ...orpc.profiles.list.queryOptions({ input: { platform: plat.p } }),
     refetchInterval: (q: { state: { data?: { status: string }[] } }) =>
       q.state.data?.some((p) => p.status === "queued" || p.status === "fetching") ? 4000 : false,
   }));
@@ -54,16 +61,16 @@
     e.preventDefault();
     formError = "";
     if (!handle.trim()) return;
-    add.mutate({ handle, daily });
+    add.mutate({ handle, daily, platform: plat.p });
   }
 </script>
 
 <div class="card overflow-hidden">
   <form class="flex flex-wrap items-center gap-3 border-b border-stone-200 bg-stone-50/70 px-5 py-4" onsubmit={submit}>
     <label class="flex min-w-[240px] flex-1 items-center gap-2">
-      <span class="sr-only">X handle or profile link</span>
+      <span class="sr-only">{net.name} handle or profile link</span>
       <span class="text-stone-400">@</span>
-      <input class="field w-full" placeholder="X handle or profile link, e.g. irabukht" bind:value={handle} data-testid="add-handle" />
+      <input class="field w-full" placeholder={plat.p === "ig" ? "Instagram handle or profile link, e.g. champmack" : "X handle or profile link, e.g. irabukht"} bind:value={handle} data-testid="add-handle" />
     </label>
     <label class="flex items-center gap-2 text-sm text-stone-700">
       <input type="checkbox" class="h-4 w-4 accent-moss-600" bind:checked={daily} />
@@ -114,7 +121,7 @@
         {#if list.isPending}
           <tr><td class="td py-10 text-center text-stone-500" colspan="10">Loading creators…</td></tr>
         {:else if !rows.length}
-          <tr><td class="td py-10 text-center text-stone-500" colspan="10">No creators yet. Add an X handle above.</td></tr>
+          <tr><td class="td py-10 text-center text-stone-500" colspan="10">No creators yet. Add {plat.p === 'ig' ? 'an Instagram' : 'an X'} handle above.</td></tr>
         {/if}
         {#each rows as p, i (p.handle)}
           <tr class="cursor-pointer transition hover:bg-white/60" onclick={() => goto(`/creators/${p.handle}`)}>
@@ -142,7 +149,7 @@
             <td class="td text-right tabular-nums" title="Original posts in the hub, oldest {p.oldestPostAt ? new Date(p.oldestPostAt * 1000).toDateString() : '—'}">{n(p.postCount)}</td>
             <td class="td text-right tabular-nums">{n(p.bestViews)}</td>
             <td class="td text-right tabular-nums">{n(p.medianViews30)}</td>
-            <td class="td text-right tabular-nums" title="Likes, reposts, replies and quotes per view, all stored posts">{pct(p.engagementRate, 2)}</td>
+            <td class="td text-right tabular-nums" title="Likes, {net.reposts}, {net.replies} and quotes per view, over stored posts that report views">{pct(p.engagementRate, 2)}</td>
             <td class="td text-right tabular-nums">{n(p.engagerCount)}</td>
             <td class="td text-center" onclick={(e) => e.stopPropagation()}>
               <input
@@ -159,6 +166,6 @@
     </table>
   </div>
   <p class="border-t border-stone-100 px-5 py-3 text-xs text-stone-500">
-    Median views use each creator's latest 30 original posts. Engagers are distinct accounts in the replies the hub has read.
+    Median views use each creator's latest 30 original posts{plat.p === 'ig' ? ' (carousels and photos have no view count, so they show as a dash)' : ''}. Engagers are distinct accounts in the {net.replies} the hub has read.
   </p>
 </div>

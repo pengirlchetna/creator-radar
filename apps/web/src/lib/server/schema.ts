@@ -53,6 +53,7 @@ export const posts = sqliteTable(
     topic: text("topic"), // viral search topic that found it
     format: text("format"),
     hookType: text("hook_type"),
+    cta: text("cta"), // Instagram "Comment X" keyword
     firstSeenAt: integer("first_seen_at").notNull(),
     updatedAt: integer("updated_at").notNull(),
   },
@@ -93,6 +94,7 @@ export const trends = sqliteTable(
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
     runKey: text("run_key").notNull(),
+    platform: text("platform").notNull().default("x"),
     location: text("location").notNull(),
     rank: integer("rank"),
     name: text("name").notNull(),
@@ -105,6 +107,7 @@ export const trends = sqliteTable(
 /** Search topics for the viral dump. */
 export const topics = sqliteTable("topics", {
   id: integer("id").primaryKey({ autoIncrement: true }),
+  platform: text("platform").notNull().default("x"), // x | ig
   label: text("label").notNull(),
   query: text("query").notNull(),
   minLikes: integer("min_likes").notNull().default(500),

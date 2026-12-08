@@ -3,12 +3,23 @@
   import { orpc } from "$lib/rpc";
   import { hero } from "$lib/hero.svelte";
   import { n, pct, ago, FORMAT_COLORS } from "$lib/format";
+  import { plat } from "$lib/platform.svelte";
 
-  hero.title = "Trends and formats, last 24 hours";
-  hero.sub = "What X is talking about right now, and which post formats and hook types the day's top posts used, against the six windows before.";
-
-  let win = $state<"24h" | "3d" | "7d">("24h");
-  const board = createQuery(() => orpc.formats.board.queryOptions({ input: { window: win } }));
+  let win = $state<"24h" | "3d" | "7d" | "30d">(plat.p === "ig" ? "7d" : "24h");
+  const winLabel = { "24h": "last 24 hours", "3d": "last 3 days", "7d": "last 7 days", "30d": "last 30 days" };
+  $effect(() => {
+    hero.title = `${plat.p === "ig" ? "Instagram trends and formats" : "Trends and formats"}, ${winLabel[win]}`;
+    hero.sub =
+      plat.p === "ig"
+        ? "Which reel and carousel formats, hook types and comment keywords the top Instagram posts used. Instagram has no public trending list, so trends are themes from the viral reels."
+        : "What X is talking about right now, and which post formats and hook types the day's top posts used, against the six windows before.";
+  });
+  const windowsFor = $derived(
+    plat.p === "ig"
+      ? [["24h", "24 hours"], ["7d", "7 days"], ["30d", "30 days"]]
+      : [["24h", "24 hours"], ["3d", "3 days"], ["7d", "7 days"]],
+  );
+  const board = createQuery(() => orpc.formats.board.queryOptions({ input: { window: win, platform: plat.p } }));
   const maxPosts = $derived(Math.max(1, ...(board.data?.formats ?? []).map((f) => f.posts)));
   const locations = $derived([...new Set((board.data?.trends.items ?? []).map((t) => t.location))]);
 
@@ -22,7 +33,7 @@
 
 <div class="card flex flex-wrap items-center gap-3 p-4">
   <div class="flex gap-1 rounded-lg bg-stone-100 p-1">
-    {#each [["24h", "24 hours"], ["3d", "3 days"], ["7d", "7 days"]] as [key, label] (key)}
+    {#each windowsFor as [key, label] (key)}
       <button class="rounded-md px-2.5 py-1 text-sm {win === key ? 'bg-white font-semibold shadow-sm' : 'text-stone-600'}" onclick={() => (win = key as typeof win)}>{label}</button>
     {/each}
   </div>
@@ -55,7 +66,7 @@
               {#each f.examples as ex (ex.id)}
                 <li class="text-sm">
                   <a class="text-stone-800 hover:text-moss-700 hover:underline" href={ex.url} target="_blank" rel="noreferrer">“{ex.hook}”</a>
-                  <span class="text-xs text-stone-400"> @{ex.screenName} · {n(ex.views)} views</span>
+                  <span class="text-xs text-stone-400"> @{ex.screenName} · {ex.views !== null ? `${n(ex.views)} views` : `${n(ex.likes)} likes`}</span>
                 </li>
               {/each}
             </ul>
@@ -70,7 +81,9 @@
           <h2 class="text-base font-bold">Trending in AI & business</h2>
           <span class="text-xs text-stone-500">{ago(board.data.trends.capturedAt)}</span>
         </div>
-        <p class="px-5 pt-3 text-xs text-stone-500">Themes from today's on-topic viral posts, plus anything on X's own trending lists that is about AI, GTM, growth, startups or markets.</p>
+        <p class="px-5 pt-3 text-xs text-stone-500">
+          {#if plat.p === "ig"}Themes from this week's on-topic viral reels. Instagram publishes no trending list, so there is nothing official to add.{:else}Themes from today's on-topic viral posts, plus anything on X's own trending lists that is about AI, GTM, growth, startups or markets.{/if}
+        </p>
         {#if !locations.length}<p class="p-6 text-sm text-stone-500">No on-topic trends captured yet.</p>{/if}
         {#each locations as loc (loc)}
           <div class="px-5 py-3">
@@ -87,6 +100,23 @@
           </div>
         {/each}
       </section>
+
+      {#if plat.p === "ig"}
+        <section class="card overflow-hidden">
+          <h2 class="border-b border-stone-100 px-5 py-4 text-base font-bold">"Comment X" keywords</h2>
+          <p class="px-5 pt-3 text-xs text-stone-500">The word captions ask people to comment to get a link or resource, a common Instagram call to action.</p>
+          {#if !board.data.ctas.length}<p class="p-6 text-sm text-stone-500">No comment-keyword captions in this window.</p>{/if}
+          <ul class="divide-y divide-stone-100">
+            {#each board.data.ctas as c (c.word)}
+              <li class="flex items-center gap-3 px-5 py-2.5 text-sm">
+                <span class="chip-muted font-semibold">{c.word}</span>
+                <a class="min-w-0 flex-1 truncate text-stone-700 hover:underline" href={c.example?.url} target="_blank" rel="noreferrer" title={c.example?.hook}>{c.example?.hook}</a>
+                <span class="text-xs text-stone-500 tabular-nums">{c.n} posts</span>
+              </li>
+            {/each}
+          </ul>
+        </section>
+      {/if}
 
       <section class="card overflow-hidden">
         <h2 class="border-b border-stone-100 px-5 py-4 text-base font-bold">Hook types</h2>

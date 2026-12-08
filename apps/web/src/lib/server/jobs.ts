@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, like, lt, notLike, or, sql } from "drizzle-orm";
 import { db } from "./db";
 import { posts, profiles, replyScans, runs, topics, trends } from "./schema";
 import { newMeter, type Meter } from "./plugins";
@@ -6,6 +6,7 @@ import { fetchProfile, fetchReplies, fetchTimelinePage, fetchTrends, searchPage,
 import { savePosts, saveReplies } from "./store";
 import { classifyPosts, unlabelledIds } from "./classify";
 import { median } from "./text";
+import { fetchIgComments, fetchIgPostsPage, fetchIgProfile, igName, isIg, searchIgReels, toIgPost } from "./ig";
 import { nicheThemes, relevantIds, relevantTrendNames } from "./focus";
 
 /** Limits that keep each refresh cheap. Data runs are billed to the owner. */
@@ -16,6 +17,10 @@ export const LIMITS = {
   dailyTimelinePages: 2,
   dailyReplyPosts: 8,
   viralPagesPerTopic: 1,
+  igBackfillPages: 8, // 12 posts a page
+  igDailyPages: 1,
+  igKeywordsPerTopic: 3,
+  igViralMaxAgeDays: 30,
   trendLocations: [null, "United States"] as (string | null)[],
 };
 
@@ -71,12 +76,24 @@ async function updateMedian(handle: string) {
 }
 
 async function refreshProfileInfo(handle: string, meter: Meter) {
-  const info = await fetchProfile(handle, meter);
-  if (!info) throw new Error(`@${handle} was not found on X`);
+  const info = isIg(handle) ? await fetchIgProfile(igName(handle), meter) : await fetchProfile(handle, meter);
+  if (!info) throw new Error(`@${isIg(handle) ? igName(handle) : handle} was not found on ${isIg(handle) ? "Instagram" : "X"}`);
   await db
     .update(profiles)
     .set({ ...info, updatedAt: Date.now() })
     .where(eq(profiles.handle, handle));
+}
+
+/** One page of a creator's own posts, on either platform. */
+async function timelinePage(handle: string, cursor: string | null, meter: Meter) {
+  if (isIg(handle)) {
+    const page = await fetchIgPostsPage(igName(handle), cursor, meter);
+    const rows = page.items.map((t) => toIgPost(t, igName(handle))).filter((r) => r !== null);
+    return { rows, count: page.items.length, nextCursor: page.nextCursor };
+  }
+  const page = await fetchTimelinePage(handle, cursor, meter);
+  const rows = page.tweets.map((t) => toPost(t, handle)).filter((r) => r !== null);
+  return { rows, count: page.tweets.length, nextCursor: page.nextCursor };
 }
 
 /** Reads replies under a creator's posts to learn who engages. */
@@ -89,7 +106,7 @@ async function scanEngagers(handle: string, postIds: string[], meter: Meter) {
   for (const p of rows) {
     if (!p.replies) continue;
     try {
-      const got = await fetchReplies(p.url, meter);
+      const got = isIg(handle) ? await fetchIgComments(p.url, meter) : await fetchReplies(p.url, meter);
       n += await saveReplies(handle, p.id, got, p.replies);
     } catch (error) {
       console.error("[engagers]", handle, p.id, error);
@@ -117,15 +134,16 @@ export async function backfillProfile(handle: string, meter: Meter = newMeter())
     let found = 0;
     let stale = 0;
     if (!p?.timelineDone) {
-      for (let i = 0; i < LIMITS.backfillTimelinePages; i++) {
-        const page = await fetchTimelinePage(handle, cursor, meter);
-        const rows = page.tweets.map((t) => toPost(t, handle)).filter((r) => r !== null);
+      const maxPages = isIg(handle) ? LIMITS.igBackfillPages : LIMITS.backfillTimelinePages;
+      for (let i = 0; i < maxPages; i++) {
+        const page = await timelinePage(handle, cursor, meter);
+        const rows = page.rows;
         const fresh = await savePosts(rows, { tracked: true });
         found += rows.length;
         pages += 1;
         stale = fresh.length ? 0 : stale + 1;
         cursor = page.nextCursor;
-        const done = !cursor || page.tweets.length === 0 || stale >= 2;
+        const done = !cursor || page.count === 0 || stale >= 2 || (isIg(handle) && i === maxPages - 1);
         await db
           .update(profiles)
           .set({
@@ -143,7 +161,7 @@ export async function backfillProfile(handle: string, meter: Meter = newMeter())
 
     // X's "Top" search reaches older hits the timeline may not page back to.
     let topCursor: string | null = null;
-    for (let i = 0; i < LIMITS.backfillTopSearchPages; i++) {
+    for (let i = 0; i < (isIg(handle) ? 0 : LIMITS.backfillTopSearchPages); i++) {
       const page = await searchPage(`from:${handle} -filter:replies`, "Top", topCursor, meter);
       const rows = page.items.map((t) => toPost(t, handle)).filter((r) => r !== null);
       await savePosts(rows, { tracked: true });
@@ -197,10 +215,9 @@ export async function dailyProfile(handle: string, meter: Meter) {
   await refreshProfileInfo(handle, meter);
   let cursor: string | null = null;
   const fresh: string[] = [];
-  for (let i = 0; i < LIMITS.dailyTimelinePages; i++) {
-    const page = await fetchTimelinePage(handle, cursor, meter);
-    const rows = page.tweets.map((t) => toPost(t, handle)).filter((r) => r !== null);
-    fresh.push(...(await savePosts(rows, { tracked: true })));
+  for (let i = 0; i < (isIg(handle) ? LIMITS.igDailyPages : LIMITS.dailyTimelinePages); i++) {
+    const page = await timelinePage(handle, cursor, meter);
+    fresh.push(...(await savePosts(page.rows, { tracked: true })));
     cursor = page.nextCursor;
     if (!cursor) break;
   }
@@ -230,6 +247,10 @@ export async function refreshViral(meter: Meter) {
   const list = await db.select().from(topics).where(eq(topics.enabled, true));
   let total = 0;
   for (const t of list) {
+    if (t.platform === "ig") {
+      total += await refreshIgTopic(t, meter);
+      continue;
+    }
     const query = `(${t.query}) min_faves:${t.minLikes} -filter:replies -filter:nativeretweets since:${since}`;
     let cursor: string | null = null;
     for (let i = 0; i < LIMITS.viralPagesPerTopic; i++) {
@@ -251,25 +272,60 @@ export async function refreshViral(meter: Meter) {
   return total;
 }
 
+/** Instagram has no date-bounded search, so recent reels above the like bar are kept.
+ *  A topic's query holds keywords split by "|", one search page each. */
+async function refreshIgTopic(t: typeof topics.$inferSelect, meter: Meter) {
+  const oldest = Math.floor(Date.now() / 1000) - LIMITS.igViralMaxAgeDays * 86400;
+  let total = 0;
+  const keywords = t.query.split("|").map((k) => k.trim()).filter(Boolean).slice(0, LIMITS.igKeywordsPerTopic);
+  for (const keyword of keywords) {
+    try {
+      const page = await searchIgReels(keyword, null, meter);
+      const found = page.items
+        .map((x) => toIgPost(x))
+        .filter((r) => r !== null && r.createdAt >= oldest && (r.likes ?? 0) >= t.minLikes) as NonNullable<ReturnType<typeof toIgPost>>[];
+      const keep = await relevantIds(found);
+      const rows = found.filter((r) => keep.has(r.id));
+      await savePosts(rows, { viral: true, topic: t.label });
+      total += rows.length;
+    } catch (error) {
+      console.error("[viral ig]", t.label, keyword, error);
+    }
+  }
+  return total;
+}
+
 export async function refreshTrends(meter: Meter, runKey: string) {
   const at = Date.now();
   let n = 0;
-  // 1. Themes in today's on-topic viral posts.
-  const recent = await db
-    .select({ id: posts.id, text: posts.text })
-    .from(posts)
-    .where(and(eq(posts.viral, true), gte(posts.createdAt, Math.floor(at / 1000) - 36 * 3600)))
-    .orderBy(desc(posts.views))
-    .limit(150);
-  const themes = await nicheThemes(recent);
-  if (themes.length) {
+  // 1. Themes in the latest on-topic viral posts, per platform.
+  for (const platform of ["x", "ig"] as const) {
+    const hours = platform === "ig" ? 7 * 24 : 36;
+    const recent = await db
+      .select({ id: posts.id, text: posts.text })
+      .from(posts)
+      .where(
+        and(
+          eq(posts.viral, true),
+          gte(posts.createdAt, Math.floor(at / 1000) - hours * 3600),
+          platform === "ig" ? like(posts.handle, "ig:%") : notLike(posts.handle, "ig:%"),
+        ),
+      )
+      .orderBy(desc(posts.likes))
+      .limit(150);
+    const themes = await nicheThemes(recent);
+    if (!themes.length) continue;
     await db.insert(trends).values(
       themes.map((t, i) => ({
         runKey,
-        location: "In your niche today",
+        platform,
+        location: platform === "ig" ? "In your niche this week" : "In your niche today",
         rank: i + 1,
         name: t.name,
-        url: `https://x.com/search?q=${encodeURIComponent(t.query)}&f=top`,
+        url:
+          platform === "ig"
+            ? `https://www.instagram.com/explore/search/keyword/?q=${encodeURIComponent(t.name)}`
+            : `https://x.com/search?q=${encodeURIComponent(t.query)}&f=top`,
         capturedAt: at,
       })),
     );

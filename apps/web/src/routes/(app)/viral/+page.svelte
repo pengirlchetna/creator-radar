@@ -4,9 +4,18 @@
   import { hero } from "$lib/hero.svelte";
   import { n } from "$lib/format";
   import PostCard from "$lib/components/PostCard.svelte";
+  import { plat, NET } from "$lib/platform.svelte";
 
-  hero.title = "Viral posts and their hooks";
-  hero.sub = "The day's top posts from your topic searches plus every tracked creator's posts, with the opening line pulled out so you can study and copy hooks.";
+  $effect(() => {
+    hero.title = plat.p === "ig" ? "Viral reels and their hooks" : "Viral posts and their hooks";
+    hero.sub =
+      plat.p === "ig"
+        ? "Top reels from your topic searches (last 30 days) plus every tracked Instagram creator's posts, with the caption's first line pulled out as the hook."
+        : "The day's top posts from your topic searches plus every tracked creator's posts, with the opening line pulled out so you can study and copy hooks.";
+  });
+  $effect(() => {
+    if (plat.p === "ig" && sort === "bookmarks") sort = "views";
+  });
 
   const FORMATS = ["Story / personal arc", "Listicle or steps", "Hot take", "Demo video", "Long-form article", "Thread", "Results screenshot", "Launch or announcement", "Question or poll", "Meme or humour", "Resource drop", "Comparison", "News reaction", "Other"];
   const windows = [["24h", "24 hours"], ["3d", "3 days"], ["7d", "7 days"], ["30d", "30 days"], ["all", "All time"]] as const;
@@ -29,6 +38,7 @@
     orpc.posts.viral.infiniteOptions({
       input: (offset: number) => ({
         window: win,
+        platform: plat.p,
         source,
         topic: topic || undefined,
         format: format || undefined,
@@ -72,12 +82,12 @@
     <select class="field py-1.5" bind:value={sort} aria-label="Sort">
       <option value="views">Most views</option>
       <option value="likes">Most likes</option>
-      <option value="bookmarks">Most saves</option>
+      {#if plat.p === "x"}<option value="bookmarks">Most saves</option>{/if}
       <option value="recent">Newest</option>
     </select>
     <input class="field min-w-[180px] flex-1 py-1.5" placeholder="Search text or handle" bind:value={qLive} data-testid="viral-search" />
   </div>
-  <p class="mt-3 text-xs text-stone-500">{feed.isPending ? "Loading…" : `${n(total)} posts`}. Views are shown as X reports them; a dash means X did not return the number.</p>
+  <p class="mt-3 text-xs text-stone-500">{feed.isPending ? "Loading…" : `${n(total)} posts`}. Views are shown as {NET[plat.p].name} reports them; a dash means {NET[plat.p].name} did not return the number{plat.p === 'ig' ? ' (carousels and photos have no public view count, and Instagram does not show saves)' : ''}.</p>
 </div>
 
 <div class="mt-5 grid gap-4 md:grid-cols-2 lg:grid-cols-3">

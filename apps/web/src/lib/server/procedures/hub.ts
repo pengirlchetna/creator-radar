@@ -1,6 +1,6 @@
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
-import { and, asc, count, desc, eq, gte, inArray, isNotNull, like, max, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, like, max, notLike, or, sql, type AnyColumn } from "drizzle-orm";
 import { db } from "../db";
 import { posts, profiles, replies, runs, topics, trends } from "../schema";
 import { ownerProcedure } from "../orpc";
@@ -8,6 +8,11 @@ import { backfillProfile, dailyProfile, isBusy, LIMITS, runDaily } from "../jobs
 import { newMeter } from "../plugins";
 import { nextDailyRun, dailyEnabled } from "../scheduler";
 import { median } from "../text";
+
+const platformEnum = z.enum(["x", "ig"]).default("x");
+/** Instagram rows carry an "ig:" key prefix. */
+const onPlatform = (platform: "x" | "ig", col: AnyColumn) =>
+  platform === "ig" ? like(col, "ig:%") : notLike(col, "ig:%");
 
 const windowSecs = { "24h": 86400, "3d": 3 * 86400, "7d": 7 * 86400, "30d": 30 * 86400, all: 0 } as const;
 const windowEnum = z.enum(["24h", "3d", "7d", "30d", "all"]);
@@ -38,6 +43,7 @@ const postCols = {
   topic: posts.topic,
   format: posts.format,
   hookType: posts.hookType,
+  cta: posts.cta,
 };
 
 const lastRun = async () => {
@@ -67,28 +73,31 @@ export const status = ownerProcedure.handler(async () => {
   };
 });
 
-export const listProfiles = ownerProcedure.handler(async () => {
-  const list = await db.select().from(profiles).orderBy(desc(profiles.followers));
+export const listProfiles = ownerProcedure
+  .input(z.object({ platform: platformEnum }).default({ platform: "x" }))
+  .handler(async ({ input }) => {
+  const list = await db.select().from(profiles).where(onPlatform(input.platform, profiles.handle)).orderBy(desc(profiles.followers));
   const stats = await db
     .select({
       handle: posts.handle,
       n: count(),
       best: max(posts.views),
       last: max(posts.createdAt),
-      eng: sql<number>`sum(coalesce(${posts.likes},0)+coalesce(${posts.reposts},0)+coalesce(${posts.replies},0)+coalesce(${posts.quotes},0))`,
+      eng: sql<number>`sum(case when ${posts.views} is not null then coalesce(${posts.likes},0)+coalesce(${posts.reposts},0)+coalesce(${posts.replies},0)+coalesce(${posts.quotes},0) else 0 end)`,
       v: sql<number>`sum(coalesce(${posts.views},0))`,
     })
     .from(posts)
-    .where(eq(posts.tracked, true))
+    .where(and(eq(posts.tracked, true), onPlatform(input.platform, posts.handle)))
     .groupBy(posts.handle);
   const formats = await db
     .select({ handle: posts.handle, format: posts.format, n: count() })
     .from(posts)
-    .where(and(eq(posts.tracked, true), isNotNull(posts.format)))
+    .where(and(eq(posts.tracked, true), isNotNull(posts.format), onPlatform(input.platform, posts.handle)))
     .groupBy(posts.handle, posts.format);
   const engagers = await db
     .select({ handle: replies.profileHandle, n: sql<number>`count(distinct ${replies.authorHandle})` })
     .from(replies)
+    .where(onPlatform(input.platform, replies.profileHandle))
     .groupBy(replies.profileHandle);
   return list.map((p) => {
     const s = stats.find((x) => x.handle === p.handle);
@@ -112,24 +121,38 @@ export const listProfiles = ownerProcedure.handler(async () => {
   });
 });
 
+/** An X handle, or an Instagram one keyed "ig:name". Profile links work too. */
 const handleInput = z.object({
   handle: z
     .string()
     .trim()
-    .transform((h) => h.replace(/^@/, "").replace(/^https?:\/\/(www\.)?(x|twitter)\.com\//, "").split(/[/?]/)[0])
-    .pipe(z.string().regex(/^[A-Za-z0-9_]{1,15}$/, "Use an X handle like @irabukht")),
+    .transform((h) => {
+      const ig = /^ig:/i.test(h) || /instagram\.com\//i.test(h);
+      const name = h
+        .replace(/^ig:/i, "")
+        .replace(/^@/, "")
+        .replace(/^https?:\/\/(www\.)?(x|twitter|instagram)\.com\//i, "")
+        .split(/[/?]/)[0];
+      return ig ? `ig:${name}` : (name ?? "");
+    })
+    .pipe(
+      z
+        .string()
+        .regex(/^(ig:[A-Za-z0-9_.]{1,30}|[A-Za-z0-9_]{1,15})$/, "Use a handle like @irabukht, or an Instagram one like @champmack"),
+    ),
 });
 
 export const addProfile = ownerProcedure
-  .input(handleInput.extend({ daily: z.boolean().default(true) }))
+  .input(handleInput.extend({ daily: z.boolean().default(true), platform: platformEnum }))
   .handler(async ({ input }) => {
-    const handle = input.handle.toLowerCase();
+    const raw = input.platform === "ig" && !input.handle.startsWith("ig:") ? `ig:${input.handle}` : input.handle;
+    const handle = raw.toLowerCase();
     const now = Date.now();
     await db
       .insert(profiles)
       .values({
         handle,
-        screenName: input.handle,
+        screenName: raw.replace(/^ig:/, ""),
         dailyEnabled: input.daily,
         status: "queued",
         addedAt: now,
@@ -147,7 +170,7 @@ export const addProfile = ownerProcedure
 export const getProfile = ownerProcedure.input(handleInput).handler(async ({ input }) => {
   const handle = input.handle.toLowerCase();
   const [p] = await db.select().from(profiles).where(eq(profiles.handle, handle));
-  if (!p) throw new ORPCError("NOT_FOUND", { message: `@${handle} is not in the hub yet` });
+  if (!p) throw new ORPCError("NOT_FOUND", { message: `@${handle.replace(/^ig:/, "")} is not in the hub yet` });
   const best = await db
     .select(postCols)
     .from(posts)
@@ -231,6 +254,7 @@ export const viralPosts = ownerProcedure
   .input(
     z.object({
       window: windowEnum.default("7d"),
+      platform: platformEnum,
       source: z.enum(["all", "viral", "tracked"]).default("all"),
       topic: z.string().optional(),
       format: z.string().optional(),
@@ -243,6 +267,7 @@ export const viralPosts = ownerProcedure
   .handler(async ({ input }) => {
     const since = sinceFor(input.window);
     const where = and(
+      onPlatform(input.platform, posts.handle),
       since ? gte(posts.createdAt, since) : undefined,
       input.source === "viral"
         ? eq(posts.viral, true)
@@ -273,21 +298,21 @@ export const viralPosts = ownerProcedure
     const topicList = await db
       .select({ topic: posts.topic, n: count() })
       .from(posts)
-      .where(and(eq(posts.viral, true), isNotNull(posts.topic), since ? gte(posts.createdAt, since) : undefined))
+      .where(and(eq(posts.viral, true), isNotNull(posts.topic), onPlatform(input.platform, posts.handle), since ? gte(posts.createdAt, since) : undefined))
       .groupBy(posts.topic)
       .orderBy(desc(count()));
     return { items, total, topics: topicList };
   });
 
 export const formatsBoard = ownerProcedure
-  .input(z.object({ window: windowEnum.default("24h") }))
+  .input(z.object({ window: windowEnum.default("24h"), platform: platformEnum }))
   .handler(async ({ input }) => {
     const since = sinceFor(input.window);
     const prevSince = since ? since - 6 * windowSecs[input.window] : 0;
     const rows = await db
       .select(postCols)
       .from(posts)
-      .where(and(gte(posts.createdAt, prevSince), or(eq(posts.viral, true), eq(posts.tracked, true))));
+      .where(and(onPlatform(input.platform, posts.handle), gte(posts.createdAt, prevSince), or(eq(posts.viral, true), eq(posts.tracked, true))));
     const current = rows.filter((r) => r.createdAt >= since);
     const previous = rows.filter((r) => r.createdAt < since);
     // Viral searches only start on the first refresh, so the earlier windows hold just
@@ -320,6 +345,7 @@ export const formatsBoard = ownerProcedure
     const latestTrendRun = await db
       .select({ runKey: trends.runKey, at: max(trends.capturedAt) })
       .from(trends)
+      .where(eq(trends.platform, input.platform))
       .groupBy(trends.runKey)
       .orderBy(desc(max(trends.capturedAt)))
       .limit(1);
@@ -327,7 +353,7 @@ export const formatsBoard = ownerProcedure
       ? await db
           .select()
           .from(trends)
-          .where(eq(trends.runKey, latestTrendRun[0].runKey))
+          .where(and(eq(trends.runKey, latestTrendRun[0].runKey), eq(trends.platform, input.platform)))
           .orderBy(asc(trends.location), asc(trends.rank))
       : [];
     return {
@@ -337,11 +363,22 @@ export const formatsBoard = ownerProcedure
       comparable,
       formats: group("format"),
       hookTypes: group("hookType"),
+      ctas: [...current.reduce((m, r) => (r.cta ? m.set(r.cta, [...(m.get(r.cta) ?? []), r]) : m), new Map<string, typeof current>())]
+        .map(([word, rs]) => ({
+          word,
+          n: rs.length,
+          views: median(rs.map((r) => r.views ?? NaN)),
+          example: [...rs].sort((a, b) => (b.likes ?? 0) - (a.likes ?? 0))[0],
+        }))
+        .sort((a, b) => b.n - a.n)
+        .slice(0, 12),
       trends: { capturedAt: latestTrendRun[0]?.at ?? null, items: trendRows },
     };
   });
 
-export const listTopics = ownerProcedure.handler(() => db.select().from(topics).orderBy(asc(topics.id)));
+export const listTopics = ownerProcedure
+  .input(z.object({ platform: platformEnum }).default({ platform: "x" }))
+  .handler(({ input }) => db.select().from(topics).where(eq(topics.platform, input.platform)).orderBy(asc(topics.id)));
 
 export const saveTopic = ownerProcedure
   .input(
@@ -351,6 +388,7 @@ export const saveTopic = ownerProcedure
       query: z.string().trim().min(1).max(300),
       minLikes: z.number().int().min(0).max(1_000_000),
       enabled: z.boolean().default(true),
+      platform: platformEnum,
     }),
   )
   .handler(async ({ input }) => {
