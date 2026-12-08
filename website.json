@@ -2,7 +2,7 @@
   "version": 1,
   "name": "Creator Radar",
   "mode": "always-on",
-  "subdomain": "chetna-creator-radar",
+  "subdomain": "oghub",
   "build": { "dockerfile": "Dockerfile" },
   "port": 8080,
   "healthPath": "/api/health"

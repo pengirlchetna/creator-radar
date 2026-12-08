@@ -1,16 +1,6 @@
 {
   "name": "@app/web",
   "version": "0.1.0",
-  "private": true,
-  "type": "module",
-  "scripts": {
-    "prepare": "svelte-kit sync",
-    "dev": "vite dev",
-    "build": "vite build",
-    "start": "bun build/index.js",
-    "check-types": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
-    "db:push": "drizzle-kit push"
-  },
   "devDependencies": {
     "@libsql/client": "^0.18.0",
     "@orpc/client": "1.15.0",
@@ -38,5 +28,15 @@
   },
   "exports": {
     "./router": "./src/lib/server/router.ts"
-  }
+  },
+  "private": true,
+  "scripts": {
+    "prepare": "svelte-kit sync",
+    "dev": "vite dev",
+    "build": "vite build",
+    "start": "bun build/index.js",
+    "check-types": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+    "db:push": "drizzle-kit push"
+  },
+  "type": "module"
 }
