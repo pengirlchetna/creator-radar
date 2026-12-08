@@ -1,5 +1,4 @@
 import { ORPCError, os } from "@orpc/server";
-import { auth } from "./auth";
 
 const base = os.$context<{ headers: Headers }>();
 
@@ -14,6 +13,7 @@ const devBypass = () =>
   process.env.NODE_ENV !== "production" && process.env.DEV_BYPASS_AUTH === "1";
 
 export const publicProcedure = base.use(async ({ context, next }) => {
+  const { auth } = await import("./auth");
   const session = await auth.api.getSession({ headers: context.headers });
   return next({ context: { user: session?.user ?? null } });
 });
