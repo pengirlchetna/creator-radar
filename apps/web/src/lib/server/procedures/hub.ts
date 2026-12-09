@@ -273,6 +273,8 @@ export const viralPosts = ownerProcedure
       q: z.string().trim().max(80).optional(),
       sort: z.enum(["views", "likes", "bookmarks", "recent"]).default("views"),
       stars: z.boolean().default(false),
+      minFollowers: z.number().int().min(0).optional(),
+      maxFollowers: z.number().int().min(0).optional(),
       limit: z.number().int().min(1).max(100).default(48),
       offset: z.number().int().min(0).default(0),
     }),
@@ -282,6 +284,8 @@ export const viralPosts = ownerProcedure
     const where = and(
       onPlatform(input.platform, posts.handle),
       input.stars ? starSql : igAboveAvg(input.platform),
+      input.minFollowers !== undefined ? sql`${followersSql} >= ${input.minFollowers}` : undefined,
+      input.maxFollowers !== undefined ? sql`${followersSql} < ${input.maxFollowers}` : undefined,
       since ? gte(posts.createdAt, since) : undefined,
       input.source === "viral"
         ? eq(posts.viral, true)

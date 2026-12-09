@@ -27,6 +27,17 @@
   let q = $state("");
   let qLive = $state("");
   let stars = $state(false);
+  const BANDS = [
+    ["", "Any follower count", undefined, undefined],
+    ["0-10k", "Under 10k followers", undefined, 10_000],
+    ["10k-50k", "10k – 50k", 10_000, 50_000],
+    ["50k-100k", "50k – 100k", 50_000, 100_000],
+    ["100k-500k", "100k – 500k", 100_000, 500_000],
+    ["500k-1m", "500k – 1M", 500_000, 1_000_000],
+    ["1m+", "1M+ followers", 1_000_000, undefined],
+  ] as const;
+  let band = $state("");
+  const bandRange = $derived(BANDS.find((b) => b[0] === band) ?? BANDS[0]);
   let sort = $state<"views" | "likes" | "bookmarks" | "recent">("views");
   let timer: ReturnType<typeof setTimeout>;
   $effect(() => {
@@ -46,6 +57,8 @@
         q: q || undefined,
         sort,
         stars,
+        minFollowers: bandRange[2],
+        maxFollowers: bandRange[3],
         limit: 24,
         offset,
       }),
@@ -80,6 +93,9 @@
     <select class="field py-1.5" bind:value={format} aria-label="Format">
       <option value="">Any format</option>
       {#each FORMATS as f (f)}<option value={f}>{f}</option>{/each}
+    </select>
+    <select class="field py-1.5" bind:value={band} aria-label="Creator followers" data-testid="follower-band">
+      {#each BANDS as b (b[0])}<option value={b[0]}>{b[1]}</option>{/each}
     </select>
     <select class="field py-1.5" bind:value={sort} aria-label="Sort">
       <option value="views">Most views</option>
