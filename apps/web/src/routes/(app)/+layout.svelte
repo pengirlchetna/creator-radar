@@ -66,7 +66,7 @@
         {/each}
       </nav>
       <div class="flex rounded-full bg-white/60 p-1 text-sm shadow-sm" role="group" aria-label="Network" data-testid="platform-switch">
-        {#each [{ id: "x", label: "X" }, { id: "ig", label: "Instagram" }, { id: "yt", label: "YouTube · AI for business" }] as o (o.id)}
+        {#each [{ id: "x", label: "X" }, { id: "ig", label: "Instagram" }, { id: "yt", label: "YouTube" }] as o (o.id)}
           <button
             class="rounded-full px-3 py-1 font-semibold transition {plat.p === o.id
               ? 'bg-ink text-white'
