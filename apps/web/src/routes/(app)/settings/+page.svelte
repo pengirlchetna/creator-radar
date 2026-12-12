@@ -46,7 +46,7 @@
   </section>
 
   <section class="card overflow-hidden">
-    <h2 class="border-b border-stone-100 px-5 py-4 text-base font-bold">Viral search topics, {plat.p === "ig" ? "Instagram" : "X"}</h2>
+    <h2 class="border-b border-stone-100 px-5 py-4 text-base font-bold">Viral search topics, {plat.p === "yt" ? "YouTube" : plat.p === "ig" ? "Instagram" : "X"}</h2>
     <ul class="divide-y divide-stone-100">
       {#each topics.data ?? [] as t (t.id)}
         <li class="flex items-start gap-3 px-5 py-3">
@@ -61,7 +61,7 @@
             <p class="font-semibold">{t.label}</p>
             <p class="truncate font-mono text-xs text-stone-500" title={t.query}>{t.query}</p>
           </div>
-          <span class="text-xs whitespace-nowrap text-stone-500 tabular-nums">≥ {n(t.minLikes)} likes</span>
+          <span class="text-xs whitespace-nowrap text-stone-500 tabular-nums">≥ {n(t.minLikes)} {plat.p === "yt" ? "views" : "likes"}</span>
           <button class="btn-ghost text-xs text-red-600" onclick={() => remove.mutate({ id: t.id })}>Remove</button>
         </li>
       {/each}
@@ -76,9 +76,9 @@
     >
       <input class="field" placeholder="Label" bind:value={label} />
       <input class="field font-mono" placeholder={'"cold email" OR outbound'} bind:value={query} />
-      <input class="field" type="number" min="0" bind:value={minLikes} aria-label="Minimum likes" />
+      <input class="field" type="number" min="0" bind:value={minLikes} aria-label={plat.p === "yt" ? "Minimum views" : "Minimum likes"} />
       <button class="btn">Add</button>
-      <p class="text-xs text-stone-500 sm:col-span-4">{#if plat.p === "ig"}A plain keyword, searched in Instagram reels. Reels from the last 30 days above the like bar are kept. Separate keywords with |, each costs one search page a day.{:else}X search syntax. Words are ANDed, so join alternatives with OR. Each topic costs one search page a day.{/if}</p>
+      <p class="text-xs text-stone-500 sm:col-span-4">{#if plat.p === "yt"}A plain keyword, searched on YouTube for this week's most viewed videos. Videos above the view bar are kept. Separate keywords with |, each costs one search a day.{:else if plat.p === "ig"}A plain keyword, searched in Instagram reels. Reels from the last 30 days above the like bar are kept. Separate keywords with |, each costs one search page a day.{:else}X search syntax. Words are ANDed, so join alternatives with OR. Each topic costs one search page a day.{/if}</p>
     </form>
   </section>
 </div>

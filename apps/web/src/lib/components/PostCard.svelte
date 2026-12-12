@@ -28,10 +28,14 @@
     hookType: string | null;
     cta?: string | null;
     star?: boolean;
+    outlier?: number | null;
   };
   let { post, rank, showAuthor = true }: { post: Post; rank?: number; showAuthor?: boolean } = $props();
-  const ig = $derived(platformOf(post.id) === "ig");
-  const net = $derived(NET[ig ? "ig" : "x"]);
+  const kind = $derived(platformOf(post.id));
+  const ig = $derived(kind !== "x");
+  const yt = $derived(kind === "yt");
+  const net = $derived(NET[kind]);
+  const thumb = $derived(yt ? `https://i.ytimg.com/vi/${post.id.slice(3)}/mqdefault.jpg` : null);
   let copied = $state(false);
   let open = $state(false);
 
@@ -57,7 +61,7 @@
           >{post.authorName ?? post.screenName}</a
         >
         <span class="text-xs text-stone-500"
-          >@{post.screenName}{#if post.authorFollowers} · {n(post.authorFollowers)} followers{/if}</span
+          >@{post.screenName}{#if post.authorFollowers} · {n(post.authorFollowers)} {yt ? "subscribers" : "followers"}{/if}</span
         >
       </div>
     {:else}
@@ -65,6 +69,12 @@
     {/if}
     <span class="text-xs whitespace-nowrap text-stone-500">{postDate(post.createdAt)}</span>
   </header>
+
+  {#if thumb}
+    <a href={post.url} target="_blank" rel="noreferrer" class="block overflow-hidden rounded-lg bg-stone-100">
+      <img src={thumb} alt="" loading="lazy" class="aspect-video w-full object-cover" />
+    </a>
+  {/if}
 
   <div>
     <p class="text-[15px] leading-snug font-semibold text-stone-900">{post.hook || "(no text)"}</p>
@@ -84,6 +94,7 @@
     {/if}
     {#if post.hookType}<span class="chip-muted">Hook: {post.hookType}</span>{/if}
     {#if post.isArticle}<span class="chip-muted">X Article</span>{:else if post.mediaType}<span class="chip-muted">{post.mediaType}</span>{/if}
+    {#if post.outlier && post.outlier >= 1.5}<span class="chip" style="--c:{post.outlier >= 3 ? '#dc2626' : '#d97706'}" title="Views over the channel's median of its latest 30 videos">{post.outlier >= 10 ? Math.round(post.outlier) : post.outlier.toFixed(1)}× channel median</span>{/if}
     {#if post.star}<span class="chip" style="--c:#d97706" title="Under 20k followers and 100k+ views">★ Star reel</span>{/if}
     {#if post.cta}<span class="chip-muted" title="The caption asks people to comment this word">Comment “{post.cta}”</span>{/if}
     {#if post.topic}<span class="chip-muted">{post.topic}</span>{/if}
@@ -92,9 +103,13 @@
   <footer class="mt-auto flex items-center justify-between gap-2 border-t border-stone-100 pt-3 text-xs text-stone-600">
     <div class="flex flex-wrap gap-x-3 gap-y-1 tabular-nums">
       <span title="Views"><b class="text-stone-900">{n(post.views)}</b> views</span>
-      <span title="Likes"><b class="text-stone-900">{n(post.likes)}</b> likes</span>
-      <span>{n(post.reposts)} {net.reposts}</span>
-      <span>{n(post.replies)} {net.replies}</span>
+      {#if !yt}
+        <span title="Likes"><b class="text-stone-900">{n(post.likes)}</b> likes</span>
+        <span>{n(post.reposts)} {net.reposts}</span>
+        <span>{n(post.replies)} {net.replies}</span>
+      {:else if post.likes}
+        <span title="Likes"><b class="text-stone-900">{n(post.likes)}</b> likes</span>
+      {/if}
       {#if !ig}<span title="Bookmarks">{n(post.bookmarks)} saves</span>{/if}
     </div>
     <div class="flex shrink-0 gap-1">

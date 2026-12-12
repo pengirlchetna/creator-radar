@@ -5,17 +5,19 @@
   import { n, pct, ago, FORMAT_COLORS } from "$lib/format";
   import { plat } from "$lib/platform.svelte";
 
-  let win = $state<"24h" | "3d" | "7d" | "30d">(plat.p === "ig" ? "7d" : "24h");
+  let win = $state<"24h" | "3d" | "7d" | "30d">(plat.p === "x" ? "24h" : "7d");
   const winLabel = { "24h": "last 24 hours", "3d": "last 3 days", "7d": "last 7 days", "30d": "last 30 days" };
   $effect(() => {
-    hero.title = `${plat.p === "ig" ? "Instagram trends and formats" : "Trends and formats"}, ${winLabel[win]}`;
+    hero.title = `${plat.p === "yt" ? "YouTube AI-for-business formats" : plat.p === "ig" ? "Instagram trends and formats" : "Trends and formats"}, ${winLabel[win]}`;
     hero.sub =
-      plat.p === "ig"
+      plat.p === "yt"
+        ? "Which video formats and hook types the top AI-for-business and AI-agency videos used, and the themes this week's outliers share."
+        : plat.p === "ig"
         ? "Which reel and carousel formats, hook types and comment keywords the top Instagram posts used. Instagram has no public trending list, so trends are themes from the viral reels."
         : "What X is talking about right now, and which post formats and hook types the day's top posts used, against the six windows before.";
   });
   const windowsFor = $derived(
-    plat.p === "ig"
+    plat.p !== "x"
       ? [["24h", "24 hours"], ["7d", "7 days"], ["30d", "30 days"]]
       : [["24h", "24 hours"], ["3d", "3 days"], ["7d", "7 days"]],
   );
@@ -82,7 +84,7 @@
           <span class="text-xs text-stone-500">{ago(board.data.trends.capturedAt)}</span>
         </div>
         <p class="px-5 pt-3 text-xs text-stone-500">
-          {#if plat.p === "ig"}Themes from this week's on-topic viral reels. Instagram publishes no trending list, so there is nothing official to add.{:else}Themes from today's on-topic viral posts, plus anything on X's own trending lists that is about AI, GTM, growth, startups or markets.{/if}
+          {#if plat.p === "yt"}Themes from this week's top AI-for-business and AI-agency videos. YouTube's own trending list is not niche, so it is left out.{:else if plat.p === "ig"}Themes from this week's on-topic viral reels. Instagram publishes no trending list, so there is nothing official to add.{:else}Themes from today's on-topic viral posts, plus anything on X's own trending lists that is about AI, GTM, growth, startups or markets.{/if}
         </p>
         {#if !locations.length}<p class="p-6 text-sm text-stone-500">No on-topic trends captured yet.</p>{/if}
         {#each locations as loc (loc)}

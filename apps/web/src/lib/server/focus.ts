@@ -23,7 +23,7 @@ export async function relevantIds(items: { id: string; text: string }[]) {
       const { object } = await generateObject({
         model: gateway(CLASSIFY_MODEL),
         schema: keepSchema,
-        system: `You filter X posts for a research hub. ${RULE} Return the ids of on-topic posts only.`,
+        system: `You filter social posts (X, Instagram, YouTube titles) for a research hub. ${RULE} Return the ids of on-topic posts only.`,
         prompt: batch.map((p) => `id=${p.id}\n${p.text.slice(0, 400)}`).join("\n---\n"),
       });
       for (const id of object.keep) if (batch.some((b) => b.id === id)) keep.add(id);
@@ -66,7 +66,7 @@ export async function nicheThemes(items: { id: string; text: string }[]) {
       model: gateway(CLASSIFY_MODEL),
       schema: themeSchema,
       system:
-        `You find what is trending in a set of viral X posts from the last day. ${RULE} ` +
+        `You find what is trending in a set of viral social posts from the recent window. ${RULE} ` +
         "Group the posts into at most 12 specific themes: a launch, a product, a company, a debate, a tactic (e.g. 'Claude Opus 5 launch', 'AI SDR agents', 'Seedance ads'), never a generic label like 'AI'. " +
         "name is 2 to 5 words. query is a short X search for it (keywords, OR allowed). postIds lists the posts in the theme. Skip themes with one post.",
       prompt: items.map((p) => `id=${p.id}\n${p.text.slice(0, 300)}`).join("\n---\n"),

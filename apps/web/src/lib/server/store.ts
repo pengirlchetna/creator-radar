@@ -58,6 +58,10 @@ async function savePostsOnce(
           bookmarks: sql`coalesce(excluded.bookmarks, ${posts.bookmarks})`,
           authorFollowers: sql`coalesce(excluded.author_followers, ${posts.authorFollowers})`,
           authorAvatar: sql`coalesce(excluded.author_avatar, ${posts.authorAvatar})`,
+          // A video first found by search moves to the tracked channel's key once that channel is tracked.
+          handle: sql`case when excluded.tracked = 1 then excluded.handle else ${posts.handle} end`,
+          screenName: sql`case when excluded.tracked = 1 then excluded.screen_name else ${posts.screenName} end`,
+          mediaType: sql`coalesce(excluded.media_type, ${posts.mediaType})`,
           tracked: sql`max(${posts.tracked}, excluded.tracked)`,
           viral: sql`max(${posts.viral}, excluded.viral)`,
           topic: sql`coalesce(${posts.topic}, excluded.topic)`,
@@ -76,7 +80,7 @@ async function saveRepliesOnce(
   repliesAtScan: number | null,
 ) {
   const own = profileHandle.toLowerCase();
-  const self = own.replace(/^ig:/, "");
+  const self = own.replace(/^(ig|yt):/, "");
   const others = rows.filter((r) => r.authorHandle.toLowerCase() !== self);
   for (const part of chunk(others, 40)) {
     await db

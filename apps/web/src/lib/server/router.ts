@@ -9,6 +9,7 @@ export const router = {
     setDaily: hub.setDaily,
     refresh: hub.refreshProfile,
     remove: hub.removeProfile,
+    discovered: hub.discoveredChannels,
   },
   posts: { viral: hub.viralPosts },
   formats: { board: hub.formatsBoard },

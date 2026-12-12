@@ -9,15 +9,21 @@ import { newMeter } from "../plugins";
 import { nextDailyRun, dailyEnabled } from "../scheduler";
 import { median } from "../text";
 
-const platformEnum = z.enum(["x", "ig"]).default("x");
-/** Instagram rows carry an "ig:" key prefix. */
-const onPlatform = (platform: "x" | "ig", col: AnyColumn) =>
-  platform === "ig" ? like(col, "ig:%") : notLike(col, "ig:%");
+const platformEnum = z.enum(["x", "ig", "yt"]).default("x");
+type Platform = z.infer<typeof platformEnum>;
+/** Instagram rows carry an "ig:" key prefix and YouTube rows "yt:". X rows have none. */
+const onPlatform = (platform: Platform, col: AnyColumn) =>
+  platform === "x" ? and(notLike(col, "ig:%"), notLike(col, "yt:%")) : like(col, `${platform}:%`);
 
 /** Instagram rule: a reel counts as viral only when it beats its own creator's average views,
  *  taken from that creator's tracked timeline. Accounts without a timeline have no baseline, so they are left out. */
 const beatsOwnAverage = sql`posts.views > (select avg(b.views) from posts b where b.handle = posts.handle and b.tracked = 1 and b.views is not null)`;
-const igAboveAvg = (platform: "x" | "ig") => (platform === "ig" ? beatsOwnAverage : undefined);
+/** YouTube rule: this week's top search hits count as they are; a tracked channel's video must beat its own average. */
+const igAboveAvg = (platform: Platform) =>
+  platform === "ig" ? beatsOwnAverage : platform === "yt" ? sql`(posts.viral = 1 or ${beatsOwnAverage})` : undefined;
+
+/** Outlier score: a long-form video's views over its channel's median of the latest 30 videos. */
+const outlierSql = sql<number | null>`case when ${posts.mediaType} = 'video' then ${posts.views} * 1.0 / nullif((select p.median_views_30 from profiles p where p.handle = "posts"."handle"), 0) end`;
 
 const windowSecs = { "24h": 86400, "3d": 3 * 86400, "7d": 7 * 86400, "30d": 30 * 86400, all: 0 } as const;
 const windowEnum = z.enum(["24h", "3d", "7d", "30d", "all"]);
@@ -56,6 +62,7 @@ const postCols = {
   format: posts.format,
   hookType: posts.hookType,
   cta: posts.cta,
+  outlier: outlierSql,
 };
 
 const lastRun = async () => {
@@ -133,38 +140,45 @@ export const listProfiles = ownerProcedure
   });
 });
 
-/** An X handle, or an Instagram one keyed "ig:name". Profile links work too. */
+/** An X handle, an Instagram one keyed "ig:name" or a YouTube channel keyed "yt:name" (or its UC… id). Profile links work too. */
 const handleInput = z.object({
   handle: z
     .string()
     .trim()
     .transform((h) => {
       const ig = /^ig:/i.test(h) || /instagram\.com\//i.test(h);
+      const yt = /^yt:/i.test(h) || /youtube\.com\/|youtu\.be\//i.test(h);
       const name = h
-        .replace(/^ig:/i, "")
+        .replace(/^(ig|yt):/i, "")
+        .replace(/^https?:\/\/(www\.|m\.)?(x|twitter|instagram|youtube)\.com\/(channel\/|c\/)?/i, "")
         .replace(/^@/, "")
-        .replace(/^https?:\/\/(www\.)?(x|twitter|instagram)\.com\//i, "")
         .split(/[/?]/)[0];
-      return ig ? `ig:${name}` : (name ?? "");
+      return ig ? `ig:${name}` : yt ? `yt:${name}` : (name ?? "");
     })
     .pipe(
       z
         .string()
-        .regex(/^(ig:[A-Za-z0-9_.]{1,30}|[A-Za-z0-9_]{1,15})$/, "Use a handle like @irabukht, or an Instagram one like @champmack"),
+        .regex(
+          /^(ig:[A-Za-z0-9_.]{1,30}|yt:[A-Za-z0-9_.\-]{1,40}|[A-Za-z0-9_.\-]{1,40})$/,
+          "Use a handle like @irabukht, an Instagram one like @champmack or a YouTube one like @LiamOttley",
+        ),
     ),
 });
 
 export const addProfile = ownerProcedure
   .input(handleInput.extend({ daily: z.boolean().default(true), platform: platformEnum }))
   .handler(async ({ input }) => {
-    const raw = input.platform === "ig" && !input.handle.startsWith("ig:") ? `ig:${input.handle}` : input.handle;
+    const raw =
+      input.platform !== "x" && !/^(ig|yt):/.test(input.handle) ? `${input.platform}:${input.handle}` : input.handle;
+    if (!/^(ig|yt):/.test(raw) && !/^[A-Za-z0-9_]{1,15}$/.test(raw))
+      throw new ORPCError("BAD_REQUEST", { message: "Use an X handle like @irabukht (letters, digits and _ only)" });
     const handle = raw.toLowerCase();
     const now = Date.now();
     await db
       .insert(profiles)
       .values({
         handle,
-        screenName: raw.replace(/^ig:/, ""),
+        screenName: raw.replace(/^(ig|yt):/, ""),
         dailyEnabled: input.daily,
         status: "queued",
         addedAt: now,
@@ -182,7 +196,7 @@ export const addProfile = ownerProcedure
 export const getProfile = ownerProcedure.input(handleInput).handler(async ({ input }) => {
   const handle = input.handle.toLowerCase();
   const [p] = await db.select().from(profiles).where(eq(profiles.handle, handle));
-  if (!p) throw new ORPCError("NOT_FOUND", { message: `@${handle.replace(/^ig:/, "")} is not in the hub yet` });
+  if (!p) throw new ORPCError("NOT_FOUND", { message: `@${handle.replace(/^(ig|yt):/, "")} is not in the hub yet` });
   const best = await db
     .select(postCols)
     .from(posts)
@@ -271,7 +285,7 @@ export const viralPosts = ownerProcedure
       topic: z.string().optional(),
       format: z.string().optional(),
       q: z.string().trim().max(80).optional(),
-      sort: z.enum(["views", "likes", "bookmarks", "recent"]).default("views"),
+      sort: z.enum(["views", "likes", "bookmarks", "recent", "outlier"]).default("views"),
       stars: z.boolean().default(false),
       minFollowers: z.number().int().min(0).optional(),
       maxFollowers: z.number().int().min(0).optional(),
@@ -303,6 +317,8 @@ export const viralPosts = ownerProcedure
           ? [desc(posts.likes)]
           : input.sort === "bookmarks"
             ? [desc(posts.bookmarks)]
+            : input.sort === "outlier"
+              ? [sql`${outlierSql} is null`, desc(outlierSql), desc(posts.views)]
             : [sql`${posts.views} is null`, desc(posts.views)];
     const items = await db
       .select(postCols)
@@ -393,6 +409,35 @@ export const formatsBoard = ownerProcedure
       trends: { capturedAt: latestTrendRun[0]?.at ?? null, items: trendRows },
     };
   });
+
+/** YouTube channels that keep showing up in the AI-for-business searches but are not tracked yet. */
+export const discoveredChannels = ownerProcedure.handler(async () => {
+  const tracked = await db
+    .select({ handle: profiles.handle, name: profiles.displayName })
+    .from(profiles)
+    .where(like(profiles.handle, "yt:%"));
+  const known = new Set(tracked.flatMap((t) => [t.handle, (t.name ?? "").toLowerCase()]));
+  const rows = await db
+    .select({
+      handle: posts.handle,
+      screenName: max(posts.screenName),
+      name: max(posts.authorName),
+      hits: count(),
+      bestViews: max(posts.views),
+      lastAt: max(posts.createdAt),
+      sample: sql<string>`(select b.text from posts b where b.handle = "posts"."handle" order by b.views desc limit 1)`,
+      topics: sql<string>`group_concat(distinct ${posts.topic})`,
+    })
+    .from(posts)
+    .where(and(like(posts.handle, "yt:%"), eq(posts.viral, true), eq(posts.tracked, false)))
+    .groupBy(posts.handle)
+    .orderBy(desc(count()), desc(max(posts.views)))
+    .limit(60);
+  return rows
+    .filter((r) => !known.has(r.handle) && !known.has((r.name ?? "").toLowerCase()))
+    .slice(0, 30)
+    .map((r) => ({ ...r, topics: (r.topics ?? "").split(",").filter(Boolean) }));
+});
 
 export const listTopics = ownerProcedure
   .input(z.object({ platform: platformEnum }).default({ platform: "x" }))

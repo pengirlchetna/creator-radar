@@ -35,7 +35,7 @@
       if (p !== plat.p) setPlatform(p);
     }
   });
-  function pick(p: "x" | "ig") {
+  function pick(p: "x" | "ig" | "yt") {
     if (p === plat.p) return;
     setPlatform(p);
     if (page.url.pathname.startsWith("/creators")) goto("/");
@@ -66,13 +66,13 @@
         {/each}
       </nav>
       <div class="flex rounded-full bg-white/60 p-1 text-sm shadow-sm" role="group" aria-label="Network" data-testid="platform-switch">
-        {#each [{ id: "x", label: "X" }, { id: "ig", label: "Instagram" }] as o (o.id)}
+        {#each [{ id: "x", label: "X" }, { id: "ig", label: "Instagram" }, { id: "yt", label: "YouTube · AI for business" }] as o (o.id)}
           <button
             class="rounded-full px-3 py-1 font-semibold transition {plat.p === o.id
               ? 'bg-ink text-white'
               : 'text-stone-600 hover:text-ink'}"
             aria-pressed={plat.p === o.id}
-            onclick={() => pick(o.id as "x" | "ig")}
+            onclick={() => pick(o.id as "x" | "ig" | "yt")}
           >
             {o.label}
           </button>

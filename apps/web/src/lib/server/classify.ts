@@ -41,8 +41,8 @@ export async function classifyPosts(ids: string[]) {
         model: gateway(CLASSIFY_MODEL),
         schema,
         system:
-          "You label X (Twitter) posts. For each post give its content format and the type of its opening hook. " +
-          "Use 'Demo video' only when media=video or media=reel shows a product or workflow (for Instagram reels, judge from the caption). Carousels that teach steps are 'Listicle or steps'. Use 'Long-form article' when media=article. " +
+          "You label social posts from X, Instagram and YouTube. For each post give its content format and the type of its opening hook. " +
+          "Use 'Demo video' only when media=video or media=reel shows a product or workflow (for Instagram reels, judge from the caption; for YouTube, media=video or media=short and the text is the video title, so judge the format from the title). Carousels that teach steps are 'Listicle or steps'. Use 'Long-form article' when media=article. " +
           "Use 'Thread' when the text signals a thread (🧵, 1/, 'a thread'). Return every id exactly once.",
         prompt,
       });

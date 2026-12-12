@@ -8,6 +8,7 @@ import { classifyPosts, unlabelledIds } from "./classify";
 import { median } from "./text";
 import { fetchIgComments, fetchIgPostsPage, fetchIgProfile, igName, isIg, searchIgReels, toIgPost } from "./ig";
 import { nicheThemes, relevantIds, relevantTrendNames } from "./focus";
+import { fetchYtChannel, fetchYtComments, fetchYtShortsPage, fetchYtVideosPage, isYt, searchYt, toYtPost, ytName } from "./yt";
 
 /** Limits that keep each refresh cheap. Data runs are billed to the owner. */
 export const LIMITS = {
@@ -21,6 +22,11 @@ export const LIMITS = {
   igDailyPages: 1,
   igKeywordsPerTopic: 3,
   igViralMaxAgeDays: 30,
+  ytBackfillPages: 4, // 30 videos a page, newest first
+  ytPopularPages: 1, // most viewed of all time
+  ytShortsPages: 1,
+  ytDailyPages: 1,
+  ytKeywordsPerTopic: 3,
   trendLocations: [null, "United States"] as (string | null)[],
 };
 
@@ -54,11 +60,12 @@ async function finishRun(id: number, meter: Meter, notes: string[], failed = fal
     .where(eq(runs.id, id));
 }
 
+/** YouTube medians use long-form videos only, so Shorts do not skew the outlier score. */
 async function updateMedian(handle: string) {
   const latest = await db
     .select({ views: posts.views })
     .from(posts)
-    .where(and(eq(posts.handle, handle), eq(posts.tracked, true)))
+    .where(and(eq(posts.handle, handle), eq(posts.tracked, true), isYt(handle) ? eq(posts.mediaType, "video") : undefined))
     .orderBy(desc(posts.createdAt))
     .limit(30);
   const oldest = await db
@@ -75,7 +82,25 @@ async function updateMedian(handle: string) {
     .where(eq(profiles.handle, handle));
 }
 
+/** The channel a YouTube key points at, as stored (channel ids keep their case in screenName). */
+async function ytOwner(handle: string) {
+  const [p] = await db.select().from(profiles).where(eq(profiles.handle, handle));
+  return {
+    key: handle,
+    screenName: p?.screenName ?? ytName(handle),
+    name: p?.displayName ?? null,
+    avatar: p?.avatarUrl ?? null,
+  };
+}
+
 async function refreshProfileInfo(handle: string, meter: Meter) {
+  if (isYt(handle)) {
+    const owner = await ytOwner(handle);
+    const info = await fetchYtChannel(owner.screenName, meter);
+    if (!info) throw new Error(`${owner.screenName} was not found on YouTube`);
+    await db.update(profiles).set({ ...info, updatedAt: Date.now() }).where(eq(profiles.handle, handle));
+    return;
+  }
   const info = isIg(handle) ? await fetchIgProfile(igName(handle), meter) : await fetchProfile(handle, meter);
   if (!info) throw new Error(`@${isIg(handle) ? igName(handle) : handle} was not found on ${isIg(handle) ? "Instagram" : "X"}`);
   await db
@@ -86,6 +111,7 @@ async function refreshProfileInfo(handle: string, meter: Meter) {
 
 /** One page of a creator's own posts, on either platform. */
 async function timelinePage(handle: string, cursor: string | null, meter: Meter) {
+  if (isYt(handle)) return ytPage(handle, "latest", cursor, meter);
   if (isIg(handle)) {
     const page = await fetchIgPostsPage(igName(handle), cursor, meter);
     const rows = page.items.map((t) => toIgPost(t, igName(handle))).filter((r) => r !== null);
@@ -96,6 +122,17 @@ async function timelinePage(handle: string, cursor: string | null, meter: Meter)
   return { rows, count: page.tweets.length, nextCursor: page.nextCursor };
 }
 
+/** One page of a channel's videos (latest or most viewed) or Shorts. */
+async function ytPage(handle: string, sort: "latest" | "popular" | "shorts", cursor: string | null, meter: Meter) {
+  const owner = await ytOwner(handle);
+  const page =
+    sort === "shorts"
+      ? await fetchYtShortsPage(owner.screenName, cursor, meter)
+      : await fetchYtVideosPage(owner.screenName, sort, cursor, meter);
+  const rows = page.items.map((t) => toYtPost(t, owner, sort === "shorts" ? "short" : "video")).filter((r) => r !== null);
+  return { rows, count: page.items.length, nextCursor: page.nextCursor };
+}
+
 /** Reads replies under a creator's posts to learn who engages. */
 async function scanEngagers(handle: string, postIds: string[], meter: Meter) {
   let n = 0;
@@ -104,9 +141,13 @@ async function scanEngagers(handle: string, postIds: string[], meter: Meter) {
     .from(posts)
     .where(inArray(posts.id, postIds));
   for (const p of rows) {
-    if (!p.replies) continue;
+    if (!p.replies && !isYt(handle)) continue; // YouTube lists carry no comment count
     try {
-      const got = isIg(handle) ? await fetchIgComments(p.url, meter) : await fetchReplies(p.url, meter);
+      const got = isYt(handle)
+        ? await fetchYtComments(p.url, meter)
+        : isIg(handle)
+          ? await fetchIgComments(p.url, meter)
+          : await fetchReplies(p.url, meter);
       n += await saveReplies(handle, p.id, got, p.replies);
     } catch (error) {
       console.error("[engagers]", handle, p.id, error);
@@ -134,7 +175,7 @@ export async function backfillProfile(handle: string, meter: Meter = newMeter())
     let found = 0;
     let stale = 0;
     if (!p?.timelineDone) {
-      const maxPages = isIg(handle) ? LIMITS.igBackfillPages : LIMITS.backfillTimelinePages;
+      const maxPages = isYt(handle) ? LIMITS.ytBackfillPages : isIg(handle) ? LIMITS.igBackfillPages : LIMITS.backfillTimelinePages;
       for (let i = 0; i < maxPages; i++) {
         const page = await timelinePage(handle, cursor, meter);
         const rows = page.rows;
@@ -143,7 +184,7 @@ export async function backfillProfile(handle: string, meter: Meter = newMeter())
         pages += 1;
         stale = fresh.length ? 0 : stale + 1;
         cursor = page.nextCursor;
-        const done = !cursor || page.count === 0 || stale >= 2 || (isIg(handle) && i === maxPages - 1);
+        const done = !cursor || page.count === 0 || stale >= 2 || ((isIg(handle) || isYt(handle)) && i === maxPages - 1);
         await db
           .update(profiles)
           .set({
@@ -159,9 +200,22 @@ export async function backfillProfile(handle: string, meter: Meter = newMeter())
     }
     notes.push(`${found} timeline posts`);
 
+    // YouTube: the all-time most viewed videos and the latest Shorts.
+    if (isYt(handle)) {
+      for (const [sort, n] of [["popular", LIMITS.ytPopularPages], ["shorts", LIMITS.ytShortsPages]] as const) {
+        let c: string | null = null;
+        for (let i = 0; i < n; i++) {
+          const page = await ytPage(handle, sort, c, meter);
+          await savePosts(page.rows, { tracked: true });
+          c = page.nextCursor;
+          if (!c) break;
+        }
+      }
+    }
+
     // X's "Top" search reaches older hits the timeline may not page back to.
     let topCursor: string | null = null;
-    for (let i = 0; i < (isIg(handle) ? 0 : LIMITS.backfillTopSearchPages); i++) {
+    for (let i = 0; i < (isIg(handle) || isYt(handle) ? 0 : LIMITS.backfillTopSearchPages); i++) {
       const page = await searchPage(`from:${handle} -filter:replies`, "Top", topCursor, meter);
       const rows = page.items.map((t) => toPost(t, handle)).filter((r) => r !== null);
       await savePosts(rows, { tracked: true });
@@ -215,12 +269,13 @@ export async function dailyProfile(handle: string, meter: Meter) {
   await refreshProfileInfo(handle, meter);
   let cursor: string | null = null;
   const fresh: string[] = [];
-  for (let i = 0; i < (isIg(handle) ? LIMITS.igDailyPages : LIMITS.dailyTimelinePages); i++) {
+  for (let i = 0; i < (isYt(handle) ? LIMITS.ytDailyPages : isIg(handle) ? LIMITS.igDailyPages : LIMITS.dailyTimelinePages); i++) {
     const page = await timelinePage(handle, cursor, meter);
     fresh.push(...(await savePosts(page.rows, { tracked: true })));
     cursor = page.nextCursor;
     if (!cursor) break;
   }
+  if (isYt(handle)) fresh.push(...(await savePosts((await ytPage(handle, "shorts", null, meter)).rows, { tracked: true })));
   const since = Math.floor(Date.now() / 1000) - 3 * 86400;
   const recent = await db
     .select({ id: posts.id, replies: posts.replies, scanned: replyScans.repliesAtScan })
@@ -230,7 +285,11 @@ export async function dailyProfile(handle: string, meter: Meter) {
     .orderBy(desc(posts.views))
     .limit(30);
   const toScan = recent
-    .filter((r) => (r.replies ?? 0) > (r.scanned ?? 0) + 2 || (r.scanned === null && (r.replies ?? 0) > 0))
+    .filter((r) =>
+      isYt(handle)
+        ? r.scanned === null
+        : (r.replies ?? 0) > (r.scanned ?? 0) + 2 || (r.scanned === null && (r.replies ?? 0) > 0),
+    )
     .slice(0, LIMITS.dailyReplyPosts)
     .map((r) => r.id);
   const read = await scanEngagers(handle, toScan, meter);
@@ -249,6 +308,10 @@ export async function refreshViral(meter: Meter) {
   for (const t of list) {
     if (t.platform === "ig") {
       total += await refreshIgTopic(t, meter);
+      continue;
+    }
+    if (t.platform === "yt") {
+      total += await refreshYtTopic(t, meter);
       continue;
     }
     const query = `(${t.query}) min_faves:${t.minLikes} -filter:replies -filter:nativeretweets since:${since}`;
@@ -295,12 +358,37 @@ async function refreshIgTopic(t: typeof topics.$inferSelect, meter: Meter) {
   return total;
 }
 
+/** YouTube: this week's most viewed videos per keyword, kept above the topic's view bar.
+ *  A topic's query holds keywords split by "|", one search each; minLikes is a minimum view count here. */
+/** YouTube search is broad (news, think pieces). Keep only titles that teach or show doing business with AI. */
+export const YT_PRACTICAL =
+  /(agenc|client|automat|n8n|zapier|make\.com|workflow|make money|\$\s?\d|\d+k\b|revenue|\bsell|freelanc|side hustle|income|how to|how i|tutorial|step[- ]by[- ]step|beginner|guide|build|replace|employee|small business|lead|sales|outreach|prompt)/i;
+
+export async function refreshYtTopic(t: typeof topics.$inferSelect, meter: Meter) {
+  let total = 0;
+  const keywords = t.query.split("|").map((k) => k.trim()).filter(Boolean).slice(0, LIMITS.ytKeywordsPerTopic);
+  for (const keyword of keywords) {
+    try {
+      const found = (await searchYt(keyword, meter))
+        .map((x) => toYtPost(x, null, "video"))
+        .filter((r) => r !== null && (r.views ?? 0) >= t.minLikes && YT_PRACTICAL.test(r.text)) as NonNullable<ReturnType<typeof toYtPost>>[];
+      const keep = await relevantIds(found);
+      const rows = found.filter((r) => keep.has(r.id));
+      await savePosts(rows, { viral: true, topic: t.label });
+      total += rows.length;
+    } catch (error) {
+      console.error("[viral yt]", t.label, keyword, error);
+    }
+  }
+  return total;
+}
+
 export async function refreshTrends(meter: Meter, runKey: string) {
   const at = Date.now();
   let n = 0;
   // 1. Themes in the latest on-topic viral posts, per platform.
-  for (const platform of ["x", "ig"] as const) {
-    const hours = platform === "ig" ? 7 * 24 : 36;
+  for (const platform of ["x", "ig", "yt"] as const) {
+    const hours = platform === "x" ? 36 : 7 * 24;
     const recent = await db
       .select({ id: posts.id, text: posts.text })
       .from(posts)
@@ -308,7 +396,9 @@ export async function refreshTrends(meter: Meter, runKey: string) {
         and(
           eq(posts.viral, true),
           gte(posts.createdAt, Math.floor(at / 1000) - hours * 3600),
-          platform === "ig" ? like(posts.handle, "ig:%") : notLike(posts.handle, "ig:%"),
+          platform === "x"
+            ? and(notLike(posts.handle, "ig:%"), notLike(posts.handle, "yt:%"))
+            : like(posts.handle, `${platform}:%`),
         ),
       )
       .orderBy(desc(posts.likes))
@@ -319,13 +409,15 @@ export async function refreshTrends(meter: Meter, runKey: string) {
       themes.map((t, i) => ({
         runKey,
         platform,
-        location: platform === "ig" ? "In your niche this week" : "In your niche today",
+        location: platform === "x" ? "In your niche today" : "In your niche this week",
         rank: i + 1,
         name: t.name,
         url:
           platform === "ig"
             ? `https://www.instagram.com/explore/search/keyword/?q=${encodeURIComponent(t.name)}`
-            : `https://x.com/search?q=${encodeURIComponent(t.query)}&f=top`,
+            : platform === "yt"
+              ? `https://www.youtube.com/results?search_query=${encodeURIComponent(t.name)}&sp=CAMSAggD`
+              : `https://x.com/search?q=${encodeURIComponent(t.query)}&f=top`,
         capturedAt: at,
       })),
     );

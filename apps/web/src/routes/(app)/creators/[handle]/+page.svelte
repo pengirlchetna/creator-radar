@@ -21,7 +21,7 @@
   }));
   $effect(() => {
     const p = q.data?.profile;
-    hero.title = p ? (p.displayName ?? `@${p.screenName}`) : `@${handle.replace(/^ig:/, "")}`;
+    hero.title = p ? (p.displayName ?? `@${p.screenName}`) : `@${handle.replace(/^(ig|yt):/, "")}`;
     hero.sub = p?.bio ?? "";
   });
 
@@ -54,7 +54,7 @@
       <div class="min-w-0 flex-1">
         <a class="text-lg font-bold hover:underline" href={net.profileUrl(p.screenName)} target="_blank" rel="noreferrer">@{p.screenName} on {net.name} ↗</a>
         <div class="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-sm text-stone-600 tabular-nums">
-          <span><b class="text-stone-900">{n(p.followers)}</b> followers</span>
+          <span><b class="text-stone-900">{n(p.followers)}</b> {net.name === "YouTube" ? "subscribers" : "followers"}</span>
           <span>Median views, latest 30: <b class="text-stone-900">{n(p.medianViews30)}</b></span>
           <span>Oldest post stored: <b class="text-stone-900">{p.oldestPostAt ? postDate(p.oldestPostAt) : "—"}</b></span>
           <span>Last daily fetch: <b class="text-stone-900">{ago(p.lastDailyAt ?? p.lastBackfillAt)}</b></span>
