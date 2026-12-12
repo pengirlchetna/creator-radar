@@ -3,6 +3,7 @@
   import { page } from "$app/state";
   import { goto } from "$app/navigation";
   import { orpc } from "$lib/rpc";
+  import { access } from "$lib/access.svelte";
   import { hero } from "$lib/hero.svelte";
   import { n, ago, postDate, FORMAT_COLORS } from "$lib/format";
   import Avatar from "$lib/components/Avatar.svelte";
@@ -64,6 +65,7 @@
         {/if}
         {#if p.status === "error"}<p class="mt-2 text-sm text-red-600">{p.statusNote}</p>{/if}
       </div>
+      {#if access.canEdit}
       <div class="flex flex-wrap items-center gap-2">
         <label class="flex items-center gap-2 rounded-lg border border-stone-200 px-3 py-1.5 text-sm">
           <input
@@ -80,6 +82,7 @@
           onclick={() => confirm(`Remove @${p.screenName} and their stored posts?`) && remove.mutate({ handle: p.handle })}>Remove</button
         >
       </div>
+      {/if}
     </div>
 
     {#if q.data.formatMix.length}

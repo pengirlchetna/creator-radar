@@ -7,6 +7,7 @@
   import { hero } from "$lib/hero.svelte";
   import { plat, setPlatform, platformOf } from "$lib/platform.svelte";
   import { goto } from "$app/navigation";
+  import { access } from "$lib/access.svelte";
 
   let { children }: { children: Snippet } = $props();
   const qc = useQueryClient();
@@ -20,6 +21,37 @@
     onSuccess: () => setTimeout(() => qc.invalidateQueries(), 800),
   }));
 
+
+  $effect(() => {
+    access.canEdit = !!status.data?.canEdit;
+    access.email = status.data?.email ?? null;
+  });
+
+  let signInError = $state("");
+  let signingIn = $state(false);
+  async function signIn() {
+    signInError = "";
+    signingIn = true;
+    try {
+      const { authClient } = await import("$lib/auth");
+      const managed = (authClient as unknown as {
+        managedAuth?: { signIn: (o: { provider: string }) => Promise<unknown> };
+      }).managedAuth;
+      if (!managed) throw new Error("Sign-in is not set up for this app yet.");
+      await managed.signIn({ provider: "google" });
+      await qc.invalidateQueries();
+    } catch (e) {
+      const err = e as { code?: string; message?: string };
+      if (err.code !== "POPUP_CLOSED") signInError = err.message ?? "Sign-in failed";
+    } finally {
+      signingIn = false;
+    }
+  }
+  async function signOut() {
+    const { authClient } = await import("$lib/auth");
+    await authClient.signOut();
+    await qc.invalidateQueries();
+  }
 
   const nav = [
     { href: "/", label: "Creators" },
@@ -90,11 +122,24 @@
         <span class="hidden sm:inline"
           >{status.data.scheduleActive ? `Next ${istTime(status.data.nextRunAt)}` : "Daily refresh off"}</span
         >
-        <button
-          class="rounded-full bg-ink px-3.5 py-1.5 font-semibold text-white hover:bg-black disabled:opacity-50"
-          disabled={!!status.data.running || runNow.isPending}
-          onclick={() => runNow.mutate({})}>Refresh now</button
-        >
+        {#if status.data.canEdit}
+          <button
+            class="rounded-full bg-ink px-3.5 py-1.5 font-semibold text-white hover:bg-black disabled:opacity-50"
+            disabled={!!status.data.running || runNow.isPending}
+            onclick={() => runNow.mutate({})}>Refresh now</button
+          >
+          <button class="hover:text-ink" onclick={signOut}>Sign out</button>
+        {:else}
+          <span class="rounded-full bg-white/60 px-3 py-1.5 font-medium" data-testid="read-only">View only</span>
+          {#if status.data.email}
+            <button class="hover:text-ink" onclick={signOut} title="{status.data.email} is not an owner">Sign out</button>
+          {:else}
+            <button class="hover:text-ink underline-offset-2 hover:underline" disabled={signingIn} onclick={signIn}
+              >{signingIn ? "Opening Google…" : "Owner sign in"}</button
+            >
+          {/if}
+        {/if}
+        {#if signInError}<span class="text-red-700">{signInError}</span>{/if}
       </div>
     {/if}
   </div>

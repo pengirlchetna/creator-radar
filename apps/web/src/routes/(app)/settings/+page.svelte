@@ -1,6 +1,7 @@
 <script lang="ts">
   import { createQuery, createMutation, useQueryClient } from "@tanstack/svelte-query";
   import { orpc } from "$lib/rpc";
+  import { access } from "$lib/access.svelte";
   import { hero } from "$lib/hero.svelte";
   import { n, istTime } from "$lib/format";
   import { plat } from "$lib/platform.svelte";
@@ -40,9 +41,13 @@
         Data spend, last 30 days: <b>${runs.data.last30.costUsd.toFixed(2)}</b> over {n(runs.data.last30.calls)} calls.
       </p>
     {/if}
+    {#if access.canEdit}
     <button class="btn mt-4" disabled={!!status.data?.running || runNow.isPending} onclick={() => runNow.mutate({})}>
       {status.data?.running ? "Refreshing…" : "Refresh now"}
     </button>
+    {:else}
+    <p class="mt-4 text-sm text-stone-500" data-testid="read-only-note">This hub is view only. Only its owner can change topics or run a refresh.</p>
+    {/if}
   </section>
 
   <section class="card overflow-hidden">
@@ -54,6 +59,7 @@
             type="checkbox"
             class="mt-1 h-4 w-4 accent-moss-600"
             checked={t.enabled}
+            disabled={!access.canEdit}
             aria-label="Use {t.label}"
             onchange={(e) => save.mutate({ id: t.id, label: t.label, query: t.query, minLikes: t.minLikes, enabled: e.currentTarget.checked, platform: plat.p })}
           />
@@ -62,10 +68,11 @@
             <p class="truncate font-mono text-xs text-stone-500" title={t.query}>{t.query}</p>
           </div>
           <span class="text-xs whitespace-nowrap text-stone-500 tabular-nums">≥ {n(t.minLikes)} {plat.p === "yt" ? "views" : "likes"}</span>
-          <button class="btn-ghost text-xs text-red-600" onclick={() => remove.mutate({ id: t.id })}>Remove</button>
+          {#if access.canEdit}<button class="btn-ghost text-xs text-red-600" onclick={() => remove.mutate({ id: t.id })}>Remove</button>{/if}
         </li>
       {/each}
     </ul>
+    {#if access.canEdit}
     <form
       class="grid gap-2 border-t border-stone-200 bg-stone-50/70 px-5 py-4 sm:grid-cols-[1fr_2fr_110px_auto]"
       onsubmit={(e) => {
@@ -80,6 +87,7 @@
       <button class="btn">Add</button>
       <p class="text-xs text-stone-500 sm:col-span-4">{#if plat.p === "yt"}A plain keyword, searched on YouTube for this week's most viewed videos. Videos above the view bar are kept. Separate keywords with |, each costs one search a day.{:else if plat.p === "ig"}A plain keyword, searched in Instagram reels. Reels from the last 30 days above the like bar are kept. Separate keywords with |, each costs one search page a day.{:else}X search syntax. Words are ANDed, so join alternatives with OR. Each topic costs one search page a day.{/if}</p>
     </form>
+    {/if}
   </section>
 </div>
 

@@ -1,47 +1,34 @@
-# App template
+# Creator Radar
 
-The app every Runable agent starts from: a SvelteKit web app and an Expo mobile
-app sharing one typed API.
+**Live app: [oghub.runable.tech](https://oghub.runable.tech)** · open to anyone, no sign-up.
 
-When someone asks the agent for a website or an app, the agent copies this
-folder, installs it, and builds on it. `apps/web` is one SvelteKit process with
-pages and API procedures; `apps/mobile` is an Expo app that calls the same
-procedures. Both reach the API through oRPC and TanStack Query, so a change to a
-procedure's types shows up in every screen. It runs with no Runable services,
-and it already carries what deploying needs: a `Dockerfile` and a
-`website.json`.
+Creator Radar tracks creators on **X, Instagram and YouTube** and shows what is working for them right now:
 
-```mermaid
-flowchart LR
-  WebPage["apps/web +page.svelte"] -- "createQuery(orpc.ping.queryOptions)" --> Handler["apps/web routes/api/rpc/[...rest]"]
-  Screen["apps/mobile app/index.tsx"] -- "useQuery(orpc.ping.queryOptions)" --> Handler
-  Handler --> Router["apps/web lib/server/router"] --> Ping["procedures/ping.ts"]
-  Screen -. "import type { Router }" .-> Router
-```
+- **Creators** – a leaderboard of tracked accounts with followers or subscribers, best post, median views, engagement rate, top formats and the people who engage most.
+- **Viral hooks** – the most viewed posts, reels and videos, filterable by time window, topic, format and creator size. On YouTube every video gets an **outlier score** (views ÷ the channel's median), so ideas that won on their own merit stand out from channels that are simply big. One click copies the hook.
+- **24h formats** – which post formats (demo, listicle, hot take, comparison…) are winning in the last day.
+- **YouTube · AI for business & agencies** – 18 channels teaching AI to agencies and businesses (Liam Ottley, Nick Saraev, Nate Herk, Greg Isenberg, Matt Wolfe and more), plus a list of new channels that keep ranking in AI-for-business searches.
+- **Refresh & topics** – the daily search topics, run history and data spend.
 
-## Use it
+## Read-only for visitors
+
+Anyone with the link can browse every page, filter, sort and copy hooks. **Nothing can be changed by visitors**:
+
+- Every procedure that writes or spends data credits (add / remove / refresh a creator, daily fetch toggles, topics, "Refresh now") is an `ownerProcedure` that checks the signed-in Google account against `OWNER_EMAILS` on the server. Requests without an owner session get `401`/`403`, whether they come from the page or straight to the API.
+- The page hides those controls and shows **View only**; the owner uses **Owner sign in** to get them back.
+- No keys reach the browser: data, AI and database credentials live only in the server's `.env`, which is never committed.
+
+See [`apps/web/src/lib/server/orpc.ts`](apps/web/src/lib/server/orpc.ts) for the guard and [`apps/web/src/lib/server/router.ts`](apps/web/src/lib/server/router.ts) for every procedure.
+
+## Run your own copy
 
 ```sh
-mkdir -p /Users/chetnasharma/Documents/Runable Staging/apps && cp -RH /Users/chetnasharma/.runable-staging/templates/app /Users/chetnasharma/Documents/Runable Staging/apps/acme && chmod -R u+w /Users/chetnasharma/Documents/Runable Staging/apps/acme
-cd /Users/chetnasharma/Documents/Runable Staging/apps/acme
 bun install
-bun run dev          # web + API on :5173, or the next free port; use the one it prints below
-bun run dev:mobile   # Expo on :8081
-curl -X POST localhost:5173/api/rpc/ping -H 'content-type: application/json' \
-  -d '{"json":{"name":"Runable"}}'
-# {"json":{"message":"Hello, Runable.","at":"2026-10-01T09:00:00.000Z"}}
+cp .env.example .env        # fill in your own keys
+bun run dev                 # http://localhost:5173
+bun run build && bun run start
 ```
 
-- The agent's guide inside the app is [AGENTS.md](AGENTS.md).
-- This Mac keeps a read-only copy at `/Users/chetnasharma/.runable-staging/templates/app`, synced from Runable. It
-  has no `bun.lock`, so `bun install` in a copy downloads its packages.
-- Mobile imports only the router's type (`@app/web/router`); the API allows
-  cross-origin calls (oRPC's `CORSPlugin`) for Expo's web preview.
-- `docker build .` installs only `@app/web`, builds it with
-  `@sveltejs/adapter-node`, and ships `build/` alone, run by Bun as `bun`.
-- Pinned to Expo SDK 57: React Native 0.86.3, React 19.2.3. Both apps pin
-  `@tanstack/query-core` 5.103.1 so oRPC and TanStack Query share one core.
+Stack: SvelteKit + oRPC + TanStack Query, Turso (libSQL) via Drizzle, Better Auth with Google sign-in, Bun. A `Dockerfile` is included.
 
-## Not here yet
-
-Database, storage, mail, sign-in, desktop.
+Made with [Runable](https://runable.com).

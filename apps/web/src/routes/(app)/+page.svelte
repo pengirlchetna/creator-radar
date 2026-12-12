@@ -2,6 +2,7 @@
   import { createQuery, createMutation, useQueryClient } from "@tanstack/svelte-query";
   import { goto } from "$app/navigation";
   import { orpc } from "$lib/rpc";
+  import { access } from "$lib/access.svelte";
   import { hero } from "$lib/hero.svelte";
   import { n, pct, FORMAT_COLORS } from "$lib/format";
   import Avatar from "$lib/components/Avatar.svelte";
@@ -81,6 +82,7 @@
 </script>
 
 <div class="card overflow-hidden">
+  {#if access.canEdit}
   <form class="flex flex-wrap items-center gap-3 border-b border-stone-200 bg-stone-50/70 px-5 py-4" onsubmit={submit}>
     <label class="flex min-w-[240px] flex-1 items-center gap-2">
       <span class="sr-only">{net.name} handle or profile link</span>
@@ -94,6 +96,7 @@
     <button class="btn" disabled={add.isPending} data-testid="add-profile">{add.isPending ? "Adding…" : "Add profile"}</button>
     {#if formError}<p class="w-full text-sm text-red-600">{formError}</p>{/if}
   </form>
+  {/if}
 
   <div class="flex flex-wrap items-center gap-2 px-5 py-3 text-sm">
     <span class="text-stone-500">Top formats:</span>
@@ -171,6 +174,7 @@
                 type="checkbox"
                 class="h-4 w-4 accent-moss-600"
                 checked={p.dailyEnabled}
+                disabled={!access.canEdit}
                 aria-label="Daily fetch for @{p.screenName}"
                 onchange={(e) => setDaily.mutate({ handle: p.handle, enabled: e.currentTarget.checked })}
               />
@@ -211,7 +215,7 @@
               <td class="td max-w-[360px]"><span class="line-clamp-2 text-stone-700">{d.sample}</span></td>
               <td class="td text-right tabular-nums">{d.hits}</td>
               <td class="td text-right tabular-nums">{n(d.bestViews)}</td>
-              <td class="td text-right"><button class="btn-light text-xs" disabled={add.isPending} onclick={() => track(d.handle)}>Track</button></td>
+              <td class="td text-right">{#if access.canEdit}<button class="btn-light text-xs" disabled={add.isPending} onclick={() => track(d.handle)}>Track</button>{:else}<a class="btn-light text-xs" href={net.profileUrl(d.screenName ?? '')} target="_blank" rel="noreferrer">Open</a>{/if}</td>
             </tr>
           {/each}
         </tbody>

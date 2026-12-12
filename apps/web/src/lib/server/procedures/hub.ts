@@ -3,7 +3,7 @@ import { z } from "zod";
 import { and, asc, count, desc, eq, gte, inArray, isNotNull, like, max, notLike, or, sql, type AnyColumn } from "drizzle-orm";
 import { db } from "../db";
 import { posts, profiles, replies, runs, topics, trends } from "../schema";
-import { ownerProcedure } from "../orpc";
+import { ownerProcedure, publicProcedure } from "../orpc";
 import { backfillProfile, dailyProfile, isBusy, LIMITS, runDaily } from "../jobs";
 import { newMeter } from "../plugins";
 import { nextDailyRun, dailyEnabled } from "../scheduler";
@@ -81,9 +81,11 @@ const lastRun = async () => {
   return { last: r ?? null, running: running ?? null };
 };
 
-export const status = ownerProcedure.handler(async () => {
+export const status = publicProcedure.handler(async ({ context }) => {
   const { last, running } = await lastRun();
   return {
+    canEdit: context.canEdit,
+    email: context.email,
     lastRefreshAt: last?.finishedAt ?? null,
     lastRefreshKind: last?.kind ?? null,
     running: running ? { key: running.key, startedAt: running.startedAt } : null,
@@ -92,7 +94,7 @@ export const status = ownerProcedure.handler(async () => {
   };
 });
 
-export const listProfiles = ownerProcedure
+export const listProfiles = publicProcedure
   .input(z.object({ platform: platformEnum }).default({ platform: "x" }))
   .handler(async ({ input }) => {
   const list = await db.select().from(profiles).where(onPlatform(input.platform, profiles.handle)).orderBy(desc(profiles.followers));
@@ -193,7 +195,7 @@ export const addProfile = ownerProcedure
     return { handle };
   });
 
-export const getProfile = ownerProcedure.input(handleInput).handler(async ({ input }) => {
+export const getProfile = publicProcedure.input(handleInput).handler(async ({ input }) => {
   const handle = input.handle.toLowerCase();
   const [p] = await db.select().from(profiles).where(eq(profiles.handle, handle));
   if (!p) throw new ORPCError("NOT_FOUND", { message: `@${handle.replace(/^(ig|yt):/, "")} is not in the hub yet` });
@@ -276,7 +278,7 @@ export const removeProfile = ownerProcedure.input(handleInput).handler(async ({ 
   return { ok: true };
 });
 
-export const viralPosts = ownerProcedure
+export const viralPosts = publicProcedure
   .input(
     z.object({
       window: windowEnum.default("7d"),
@@ -338,7 +340,7 @@ export const viralPosts = ownerProcedure
     return { items, total, topics: topicList };
   });
 
-export const formatsBoard = ownerProcedure
+export const formatsBoard = publicProcedure
   .input(z.object({ window: windowEnum.default("24h"), platform: platformEnum }))
   .handler(async ({ input }) => {
     const since = sinceFor(input.window);
@@ -411,7 +413,7 @@ export const formatsBoard = ownerProcedure
   });
 
 /** YouTube channels that keep showing up in the AI-for-business searches but are not tracked yet. */
-export const discoveredChannels = ownerProcedure.handler(async () => {
+export const discoveredChannels = publicProcedure.handler(async () => {
   const tracked = await db
     .select({ handle: profiles.handle, name: profiles.displayName })
     .from(profiles)
@@ -439,7 +441,7 @@ export const discoveredChannels = ownerProcedure.handler(async () => {
     .map((r) => ({ ...r, topics: (r.topics ?? "").split(",").filter(Boolean) }));
 });
 
-export const listTopics = ownerProcedure
+export const listTopics = publicProcedure
   .input(z.object({ platform: platformEnum }).default({ platform: "x" }))
   .handler(({ input }) => db.select().from(topics).where(eq(topics.platform, input.platform)).orderBy(asc(topics.id)));
 
@@ -471,7 +473,7 @@ export const removeTopic = ownerProcedure
     return { ok: true };
   });
 
-export const listRuns = ownerProcedure.handler(async () => {
+export const listRuns = publicProcedure.handler(async () => {
   const list = await db.select().from(runs).orderBy(desc(runs.startedAt)).limit(30);
   const [spend] = await db
     .select({ cost: sql<number>`sum(${runs.costUsd})`, calls: sql<number>`sum(${runs.calls})` })
